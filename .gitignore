@@ -1,0 +1,12 @@
+data/*
+!data/.gitkeep
+node_modules/
+.env*
+.superpowers/
+docs/superpowers/
+.claude/settings.local.json
+*.local.*
+coverage/
+*.log
+.DS_Store
+Thumbs.db

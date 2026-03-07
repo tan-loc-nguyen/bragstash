@@ -1,0 +1,24 @@
+{
+  "name": "bragstash",
+  "version": "0.1.0",
+  "description": "Collect aggregated work evidence into a local stash and generate evidence-backed career documents.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "claude": "claude --plugin-dir ."
+  },
+  "dependencies": {
+    "@secretlint/core": "^14.1.0",
+    "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
+    "js-yaml": "^5.5.0",
+    "marked": "^18.3.0",
+    "playwright": "^1.65.1"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
