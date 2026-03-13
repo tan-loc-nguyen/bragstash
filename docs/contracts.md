@@ -5,7 +5,8 @@ Owned by Phase 0. Changes go through the orchestrator.
 ## Global Constraints
 
 - Node `"engines": { "node": ">=24" }`, `"type": "module"`, files are `.mjs`.
-- Runtime deps (installed in P0, nobody else adds any): `js-yaml`, `@secretlint/core`, `@secretlint/secretlint-rule-preset-recommend`, `marked`, `playwright`. Dev: `vitest`.
+- Runtime deps (installed in P0, nobody else adds any): `js-yaml`, `@secretlint/core`, `marked`, `playwright`. Dev: `vitest`.
+  - **Amended after review:** `@secretlint/secretlint-rule-preset-recommend` is deprecated and is built into secretlint v14, so it is no longer a dependency. Get the preset with `import { getBuiltinRule } from "@secretlint/core/builtin"` and `getBuiltinRule("@secretlint/secretlint-rule-preset-recommend")`.
 - **No network from scripts.** No imports of `node:http`, `node:https`, `node:net`, `node:tls`, `node:dgram`, `undici`, or global `fetch(`.
 - **`node:child_process` is allowed only in:**
   - `scripts/lib/git-safety.mjs`
@@ -59,14 +60,14 @@ Owned by Phase 0. Changes go through the orchestrator.
 | `node scripts/runs.mjs begin --mode interactive\|scheduled` | `{run_id}`. Acquires `collect.lock`, or exits 1 with `{locked:true, held_by}`. |
 | `node scripts/runs.mjs source <run_id\|current> <source> --status ok\|partial\|skipped\|failed [--new n --updated n --redactions n --quarantined n --error msg]` | `{ok:true}`. `current` means the most recent unfinished run. |
 | `node scripts/runs.mjs end <run_id>` / `list [--last 10]` / `unacked` / `ack` | `{run}` (releases the lock) / `{runs}` / `{runs}` / `{acked}` |
-
-**Who owns a run:**
-- Interactive collect calls `begin` and `end` itself.
-- `run-scheduled.mjs` calls `begin` and `end` around the headless session. The collect skill, in `--scheduled` mode, never calls `begin`/`end` and reports with `source current …`.
 | `node scripts/schedule.mjs on <daily\|weekdays\|weekly> [--at HH:MM] [--on-missed notify\|catch-up] \| off \| status` | `{installed, cadence, at, on_missed, next_run?, mechanism, logged_in_only:true}` |
 | `node scripts/run-scheduled.mjs` | `{run_id, status, per_source}` |
 | `node scripts/doctor.mjs [--reconcile]` | `{checks:[{id, status:"ok"\|"warn"\|"fail", message}]}` |
 | `node scripts/init-data.mjs` | `{created:[paths], hooks_path}` |
+
+**Who owns a run:**
+- Interactive collect calls `begin` and `end` itself.
+- `run-scheduled.mjs` calls `begin` and `end` around the headless session. The collect skill, in `--scheduled` mode, never calls `begin`/`end` and reports with `source current …`.
 
 **State files** (under `dataRoot()/state/`):
 - **`cursors.json`:** `{ "<source>|<scope>": { "high_watermark": ISO, "backfill": { "next_window_to": ISO|null } } }`
@@ -122,3 +123,17 @@ Owned by Phase 0. Changes go through the orchestrator.
 - `cli.mjs`: `runCli(mainFn)` prints the returned object as JSON. It maps `NotSetUpError` to exit 3 plus the setup hint, usage errors to exit 2, and unexpected errors to exit 1 with a message rather than a stack trace.
 - `secrets.mjs` **(stub, replaced in P2)**: `scanText(text): Promise<{redacted: string, findings: {rule, start, end}[], unredactable: boolean}>`. The stub returns the text unchanged with no findings.
 - `git-safety.mjs`: `trackedDataFiles(): Promise<string[]>` (runs `git ls-files -- data/`, excluding `data/.gitkeep`), `installGitHooks(): Promise<string>` (sets `core.hooksPath .githooks`)
+
+## Additional exports and rules (Phase 0)
+
+- `scripts/lib/cli.mjs`
+  - `UsageError`: throw it from a CLI's main function to get exit 2 with `{"error": message}`.
+  - `runCli` does **not** infer exit 1 from a returned `{ok:false}` or `{pass:false}`. A CLI whose check fails must set `process.exitCode = 1` itself. Thrown errors other than `NotSetUpError` and `UsageError` exit 1 with a message, no stack trace.
+- `scripts/lib/config.mjs`
+  - `SETUP_HINT`: the string `bragstash is not set up — run /bragstash:setup`, used by `NotSetUpError`.
+  - `parseFrontmatter(text)`: splits `---` YAML frontmatter from a Markdown body (tolerates BOM and CRLF) and returns `{meta, body}`. Used by `loadTemplate` and the lint tests.
+- `scripts/lib/schema.mjs`
+  - `withDefaults(record)`: returns the record with `impact: ""`, `related_keys`, `participants`, `locked` as `[]`, `redactions: 0` and `dimension_origin: {rule:[], ai:[], manual:[]}` filled in where absent.
+  - `validateUpdate(u)`: validates one `updates[]` entry (`id`, `origin` `"ai"|"manual"`, `dimensions_add`, optional `impact` of at most 400 chars). `validateBatch` calls it for every entry; for `op: "records"` it checks the envelope only, and ingest validates each record separately.
+- Manual records must use `source: "manual"`, because a record id must start with `<source>:` (`manual:<YYYY-MM-DD>-<slug>`).
+- `validateRecord` does not check `dimensions` against the rubric. That is ingest's job.
