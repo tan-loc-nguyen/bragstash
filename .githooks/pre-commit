@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+// Blocks commits that stage anything under data/ (except data/.gitkeep) or text containing a secret.
+// Plain Node, no shell builtins, so it works wherever git runs hooks (macOS, Linux, Git for Windows).
+import { execFileSync } from 'node:child_process';
+import { scanText } from '../scripts/lib/secrets.mjs';
+
+const git = (args, opts = {}) => execFileSync('git', args, { maxBuffer: 256 * 1024 * 1024, ...opts });
+const MAX_SCAN_BYTES = 5 * 1024 * 1024;
+// The scanner's own rules, fixtures and tests contain secret-shaped strings on purpose.
+const SELF_TEST = /^(?:scripts\/guard\.mjs|scripts\/lib\/secret-rules\/|test\/(?:secrets|guard)\/|test\/fixtures\/secrets\/)/;
+
+const staged = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'])
+  .toString('utf8').split('\0').filter(Boolean);
+
+const dataFiles = staged.filter((p) => p.startsWith('data/') && p !== 'data/.gitkeep');
+if (dataFiles.length) {
+  console.error('pre-commit: refusing to commit files under data/ (private work evidence):');
+  for (const p of dataFiles) console.error(`  ${p}`);
+  console.error('Unstage them with: git reset -- data/');
+  process.exit(1);
+}
+
+const leaks = [];
+for (const path of staged) {
+  if (SELF_TEST.test(path)) continue;
+  const buf = git(['show', `:${path}`]);
+  if (buf.length > MAX_SCAN_BYTES || buf.includes(0)) continue; // binary or huge: skip
+  const { findings, unredactable } = await scanText(buf.toString('utf8'));
+  if (findings.length || unredactable) {
+    leaks.push(`${path} (${[...new Set(findings.map((f) => f.rule))].join(', ') || 'unmappable match'})`);
+  }
+}
+if (leaks.length) {
+  console.error('pre-commit: staged files appear to contain secrets:');
+  for (const l of leaks) console.error(`  ${l}`);
+  process.exit(1);
+}
