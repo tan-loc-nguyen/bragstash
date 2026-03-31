@@ -1,0 +1,43 @@
+import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { dataPath } from '../paths.mjs';
+import { cadenceToCalendar, DEFAULT_AT } from './cadence.mjs';
+
+export const LABEL = 'dev.bragstash.collect';
+
+// Paths are joined by the separator the repo path already uses, so a Windows path renders the same on any host.
+export const sepOf = (p) => (p.includes('\\') && !p.includes('/') ? '\\' : '/');
+export const joinAny = (base, ...parts) => [base.replace(/[\\/]+$/, ''), ...parts].join(sepOf(base));
+export function dirnameAny(p) {
+  const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
+  return i <= 0 ? (i === 0 ? '/' : '.') : p.slice(0, i);
+}
+
+export const xmlEscape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+// Fills defaults and validates cadence and --at (a bad one throws UsageError).
+export function resolveOpts(opts) {
+  const at = opts.at ?? DEFAULT_AT;
+  return {
+    ...opts,
+    label: opts.label ?? LABEL,
+    at,
+    home: opts.home ?? os.homedir(),
+    logDir: opts.logDir ?? dataPath('state'),
+    script: joinAny(opts.repo, 'scripts', 'run-scheduled.mjs'),
+    calendar: cadenceToCalendar(opts.cadence, at),
+  };
+}
+
+// Explicit PATH for the scheduled job: the scheduler's own environment lacks the user's.
+export const jobPath = (nodePath) => `${dirnameAny(nodePath)}:/usr/bin:/bin`;
+
+// Never throws: {code, stdout, stderr}; code is null when the command could not start.
+export function run(cmd, args, { env, input } = {}) {
+  return new Promise((resolve) => {
+    const child = execFile(cmd, args, { env: { ...process.env, ...env }, windowsHide: true, timeout: 60000 }, (err, stdout, stderr) => {
+      resolve({ code: err ? (typeof err.code === 'number' ? err.code : null) : 0, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
+    });
+    if (input !== undefined) child.stdin.end(input);
+  });
+}
