@@ -53,6 +53,14 @@ describe('mergeRecord', () => {
     expect(change).toBe('updated');
   });
 
+  it('an older incoming updated_at does not replace content even when the hash differs', () => {
+    const a = rec({ summary: 'newer', content_hash: 'h2', updated_at: '2025-11-20T00:00:00Z' });
+    const { record: r, change } = mergeRecord(a, rec({ summary: 'stale', content_hash: 'h1', updated_at: '2025-11-19T00:00:00Z' }));
+    expect(r.summary).toBe('newer');
+    expect(r.content_hash).toBe('h2');
+    expect(change).toBe('unchanged');
+  });
+
   it('updated_at takes the later instant, not the later string', () => {
     const a = rec({ updated_at: '2025-11-20T00:00:00Z' });
     const earlier = mergeRecord(a, rec({ updated_at: '2025-11-20T05:00:00+07:00' }));

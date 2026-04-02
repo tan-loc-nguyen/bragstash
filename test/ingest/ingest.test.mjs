@@ -27,7 +27,10 @@ describe('ingestBatch', () => {
     expect(s).toMatchObject({ op: 'records', source: 'github', scope: 'northwind/api', new: 2, updated: 0, unchanged: 0, rejected: [], redactions: 0, quarantined: [] });
     for (const r of recs) expect(await exists(join(home, evidenceFile(r)))).toBe(true);
     expect(await exists(file)).toBe(false);
-    expect(await exists(join(home, 'inbox', 'done', 'github-acme-1.json'))).toBe(true);
+    const done = await fs.readdir(join(home, 'inbox', 'done'));
+    expect(done).toHaveLength(1);
+    expect(done[0]).toMatch(/^github-acme-1\..+\.json$/);
+    expect(JSON.parse(await fs.readFile(join(home, 'inbox', 'done', done[0]), 'utf8'))).toMatchObject({ new: 2, source: 'github' });
   });
 
   it('rerunning the same batch is unchanged', async () => {

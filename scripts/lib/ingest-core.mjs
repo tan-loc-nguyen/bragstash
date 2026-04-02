@@ -1,6 +1,7 @@
+import fs from 'node:fs/promises';
 import { basename } from 'node:path';
 import { dataPath } from './paths.mjs';
-import { readJson, writeJsonAtomic, moveFile } from './fsx.mjs';
+import { readJson, writeJsonAtomic } from './fsx.mjs';
 import { validateBatch, validateRecord, validateUpdate, withDefaults } from './schema.mjs';
 import { fileNameForId } from './ids.mjs';
 import { loadRubric } from './config.mjs';
@@ -13,26 +14,42 @@ import { writeRecord } from './evidence-write.mjs';
 
 const union = (a = [], b = []) => [...new Set([...a, ...b])];
 
-// Every string in a record that could carry a secret, as [get, set] pairs.
-function textSlots(r) {
-  const slots = [];
-  for (const f of ['title', 'url', 'summary', 'impact']) if (typeof r[f] === 'string') slots.push([() => r[f], (v) => { r[f] = v; }]);
-  if (r.praise) for (const f of ['from', 'quote']) if (typeof r.praise[f] === 'string') slots.push([() => r.praise[f], (v) => { r.praise[f] = v; }]);
-  for (const f of ['related_keys', 'participants']) (r[f] ?? []).forEach((_, i) => slots.push([() => r[f][i], (v) => { r[f][i] = v; }]));
-  return slots;
+// Scans every string anywhere in a value (ids, scope, praise, arrays, ...) and returns a redacted copy.
+async function redactDeep(value, scan, acc) {
+  if (typeof value === 'string') {
+    const res = await scan(value);
+    acc.findings += res.findings.length;
+    for (const f of res.findings) acc.rules.add(f.rule);
+    if (res.unredactable) acc.unredactable = true;
+    return res.redacted;
+  }
+  if (Array.isArray(value)) {
+    const out = [];
+    for (const v of value) out.push(await redactDeep(v, scan, acc));
+    return out;
+  }
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = await redactDeep(v, scan, acc);
+    return out;
+  }
+  return value;
 }
 
-// Redacts in place. Returns {findings, unredactable}.
-async function redact(record, scan) {
-  let findings = 0;
-  let unredactable = false;
-  for (const [get, set] of textSlots(record)) {
-    const res = await scan(get());
-    findings += res.findings.length;
-    if (res.unredactable) unredactable = true;
-    set(res.redacted);
-  }
-  return { findings, unredactable };
+const newAcc = () => ({ findings: 0, rules: new Set(), unredactable: false });
+
+// Metadata only: no text field of the record ever reaches the quarantine folder.
+async function quarantine(raw, acc, scan, now) {
+  const u = typeof raw.url === 'string' ? await scan(raw.url) : null;
+  await writeJsonAtomic(dataPath('inbox', 'quarantine', fileNameForId(raw.id)), {
+    id: raw.id,
+    source: raw.source,
+    scope: raw.scope,
+    url: u && !u.unredactable ? u.redacted : '',
+    rules: [...acc.rules],
+    reason: 'unredactable secret',
+    quarantined_at: now().toISOString(),
+  });
 }
 
 function tagRecord(record, rubric) {
@@ -47,9 +64,11 @@ function tagRecord(record, rubric) {
 }
 const ORIGINS_ALL = (r) => new Set([...r.dimension_origin.rule, ...r.dimension_origin.ai, ...r.dimension_origin.manual]);
 
-async function ingestRecords(batch, rubric, scan, out) {
+async function ingestRecords(batch, rubric, scan, now, out) {
   const known = new Set(rubric.dimensions.map((d) => d.id));
   let maxUpdated = null;
+  let minRejected = null;
+  let blocked = false;
 
   for (const [index, raw] of batch.records.entries()) {
     const id = raw && typeof raw === 'object' ? raw.id ?? null : null;
@@ -60,28 +79,34 @@ async function ingestRecords(batch, rubric, scan, out) {
     }
     if (errors.length) {
       out.rejected.push({ index, id, errors });
+      const t = Date.parse(raw?.updated_at);
+      if (Number.isNaN(t)) blocked = true;
+      else if (minRejected === null || t < minRejected) minRejected = t;
       continue;
     }
 
-    const record = structuredClone(raw);
-    const { findings, unredactable } = await redact(record, scan);
-    if (unredactable) {
-      await writeJsonAtomic(dataPath('inbox', 'quarantine', fileNameForId(record.id)), record);
-      out.quarantined.push(record.id);
+    const acc = newAcc();
+    const record = await redactDeep(raw, scan, acc);
+    if (acc.unredactable) {
+      await quarantine(raw, acc, scan, now);
+      out.quarantined.push(raw.id);
       continue;
     }
-    record.redactions = findings;
-    out.redactions += findings;
+    record.redactions = acc.findings;
+    out.redactions += acc.findings;
 
     const { record: merged, change } = mergeRecord(await readRecord(record.id), tagRecord(record, rubric));
     if (change !== 'unchanged') await writeRecord(merged);
     out[change] += 1;
     if (!maxUpdated || Date.parse(record.updated_at) > Date.parse(maxUpdated)) maxUpdated = record.updated_at;
   }
+  if (blocked) return null;
+  // Never skip past a rejected record: stop 1 ms before the oldest one so it is fetched again.
+  if (minRejected !== null && maxUpdated && Date.parse(maxUpdated) >= minRejected) return new Date(minRejected - 1).toISOString();
   return maxUpdated;
 }
 
-async function ingestUpdates(batch, rubric, out) {
+async function ingestUpdates(batch, rubric, scan, now, out) {
   const known = new Set(rubric.dimensions.map((d) => d.id));
   for (const [index, u] of batch.updates.entries()) {
     const errors = [...validateUpdate(u).errors];
@@ -94,7 +119,24 @@ async function ingestUpdates(batch, rubric, out) {
       continue;
     }
     const existing = await readRecord(u.id);
-    const next = applyUpdate(existing, u);
+    let update = u;
+    let found = 0;
+    if (typeof u.impact === 'string') {
+      const acc = newAcc();
+      const impact = await redactDeep(u.impact, scan, acc);
+      if (acc.unredactable) {
+        await quarantine(existing, acc, scan, now);
+        out.quarantined.push(u.id);
+        continue;
+      }
+      update = { ...u, impact };
+      found = acc.findings;
+    }
+    const next = applyUpdate(existing, update);
+    if (found) {
+      next.redactions = (next.redactions ?? 0) + found;
+      out.redactions += found;
+    }
     if (JSON.stringify(next) === JSON.stringify(withDefaults(existing))) out.unchanged += 1;
     else {
       await writeRecord(next);
@@ -116,8 +158,8 @@ export async function ingestBatch(batchPath, { scan = scanText, now = () => new 
   };
 
   let maxUpdated = null;
-  if (batch.op === 'records') maxUpdated = await ingestRecords(batch, rubric, scan, out);
-  else await ingestUpdates(batch, rubric, out);
+  if (batch.op === 'records') maxUpdated = await ingestRecords(batch, rubric, scan, now, out);
+  else await ingestUpdates(batch, rubric, scan, now, out);
 
   let cursors = await loadCursors();
   const key = `${batch.source}|${batch.scope}`;
@@ -132,8 +174,10 @@ export async function ingestBatch(batchPath, { scan = scanText, now = () => new 
   }
   out.cursor.high_watermark = cursors[key]?.high_watermark ?? before;
 
-  await moveFile(batchPath, dataPath('inbox', 'done', basename(batchPath)));
-  void now; // reserved for time-dependent behaviour; the cursor never uses "now"
+  // Keep only the summary: the original batch may hold unredacted text and raw fields of rejected records.
+  const stamp = now().toISOString().replaceAll(':', '-');
+  await writeJsonAtomic(dataPath('inbox', 'done', `${basename(batchPath, '.json')}.${stamp}.json`), out);
+  await fs.rm(batchPath);
   return out;
 }
 

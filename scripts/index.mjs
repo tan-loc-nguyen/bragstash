@@ -2,9 +2,11 @@ import { runCli, UsageError } from './lib/cli.mjs';
 import { dataPath } from './lib/paths.mjs';
 import { writeJsonAtomic } from './lib/fsx.mjs';
 import { listRecords } from './lib/evidence-read.mjs';
+import { loadRubric } from './lib/config.mjs';
 
 runCli(async () => {
   if (process.argv.length > 2) throw new UsageError('usage: node scripts/index.mjs');
+  await loadRubric(); // a fresh clone exits 3 with the setup hint
   const records = await listRecords();
   const by_dimension = {};
   const by_kind = {};

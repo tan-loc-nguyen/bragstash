@@ -5,7 +5,7 @@ import { runCli, UsageError } from './lib/cli.mjs';
 import { dataRoot } from './lib/paths.mjs';
 import { validateRecord } from './lib/schema.mjs';
 import { fileNameForId } from './lib/ids.mjs';
-import { loadRubric, NotSetUpError } from './lib/config.mjs';
+import { loadRubric } from './lib/config.mjs';
 import { scanText } from './lib/secrets.mjs';
 import { trackedDataFiles } from './lib/git-safety.mjs';
 
@@ -30,12 +30,7 @@ async function* walk(dir, root) {
 
 export async function validateStash({ scan = scanText, tracked = trackedDataFiles } = {}) {
   const root = dataRoot();
-  let known = null;
-  try {
-    known = new Set((await loadRubric()).dimensions.map((d) => d.id));
-  } catch (err) {
-    if (!(err instanceof NotSetUpError)) throw err;
-  }
+  const known = new Set((await loadRubric()).dimensions.map((d) => d.id)); // throws NotSetUpError on a fresh clone
 
   const errors = [];
   let secretFindings = 0;
@@ -61,7 +56,7 @@ export async function validateStash({ scan = scanText, tracked = trackedDataFile
           if (rel.split('/')[2] !== fileNameForId(rec.id)) problems.push('file name does not match the record id');
           if (rel.split('/')[1] !== rec.source) problems.push('file is not under its source directory');
         }
-        if (known && Array.isArray(rec.dimensions)) {
+        if (Array.isArray(rec.dimensions)) {
           for (const d of rec.dimensions) if (!known.has(d)) problems.push(`dimension not in rubric: ${d}`);
         }
       }

@@ -24,7 +24,8 @@ export function mergeRecord(existing, incoming) {
 
   if (Date.parse(inc.updated_at) > Date.parse(base.updated_at)) out.updated_at = inc.updated_at;
 
-  if (inc.content_hash !== base.content_hash) {
+  // An older incoming copy never overwrites newer content, even if its hash differs.
+  if (inc.content_hash !== base.content_hash && Date.parse(inc.updated_at) >= Date.parse(base.updated_at)) {
     for (const f of ['title', 'url', 'summary', 'impact', 'content_hash', 'redactions', 'collected_at', 'connector']) {
       if (!locked.has(f)) out[f] = inc[f];
     }
