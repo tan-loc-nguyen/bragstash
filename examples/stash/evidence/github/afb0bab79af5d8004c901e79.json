@@ -1,0 +1,39 @@
+{
+  "employer": "northwind",
+  "impact": "Duplicate-charge reports dropped from about 30/week to 2/week.",
+  "related_keys": [],
+  "participants": [
+    "Lena Park",
+    "Sam Ortiz",
+    "Dana Whitfield"
+  ],
+  "dimensions": [
+    "technical-execution",
+    "reliability-and-operations",
+    "customer-and-business-impact"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "technical-execution",
+      "reliability-and-operations",
+      "customer-and-business-impact"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-09-03T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__github",
+  "id": "github:northwind/web-app#2210",
+  "source": "github",
+  "scope": "northwind/web-app",
+  "kind": "pr-authored",
+  "role": "author",
+  "date": "2025-09-03",
+  "title": "Make checkout submission safe to retry",
+  "url": "https://github.com/northwind/web-app/pull/2210",
+  "summary": "Added idempotency keys to checkout submission so a double click or a network retry cannot create a second charge."
+}

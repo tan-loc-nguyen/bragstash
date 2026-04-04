@@ -1,0 +1,38 @@
+{
+  "employer": "northwind",
+  "impact": "Two other teams asked to adopt the same contract pattern for their surfaces.",
+  "related_keys": [],
+  "participants": [
+    "Jordan Lee",
+    "Dana Whitfield",
+    "Tomas Berg",
+    "Sam Ortiz"
+  ],
+  "dimensions": [
+    "cross-team-collaboration",
+    "technical-decision-making"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "cross-team-collaboration",
+      "technical-decision-making"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-11-05T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "manual",
+  "id": "manual:2025-11-05-internal-talk-quote-contract",
+  "source": "manual",
+  "scope": "manual",
+  "kind": "manual",
+  "role": "author",
+  "date": "2025-11-05",
+  "title": "Gave an engineering talk on the quote contract",
+  "url": "",
+  "summary": "Presented the quote contract design and rollout lessons at the engineering all-hands."
+}

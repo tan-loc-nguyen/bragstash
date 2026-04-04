@@ -1,0 +1,35 @@
+{
+  "employer": "northwind",
+  "impact": "The team adopted the service option; the shared-library option was dropped before any code was written.",
+  "related_keys": [],
+  "participants": [
+    "Dana Whitfield",
+    "Ravi Menon",
+    "Tomas Berg"
+  ],
+  "dimensions": [
+    "technical-decision-making"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "technical-decision-making"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-09-12T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__atlassian",
+  "id": "confluence:PRICING/quote-contract-design",
+  "source": "confluence",
+  "scope": "PRICING",
+  "kind": "doc",
+  "role": "author",
+  "date": "2025-09-12",
+  "title": "Design: single quote contract and why we chose it",
+  "url": "https://northwind.atlassian.net/wiki/spaces/PRICING/pages/1001",
+  "summary": "Compared a shared library, a quote service and per-surface adapters, and recommended the service because it removes divergence at the source."
+}

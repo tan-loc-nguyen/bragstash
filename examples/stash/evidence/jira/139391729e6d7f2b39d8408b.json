@@ -1,0 +1,42 @@
+{
+  "employer": "northwind",
+  "impact": "About 80K users migrated with no forced password resets and no rollback needed.",
+  "related_keys": [],
+  "participants": [
+    "Tomas Berg",
+    "Sam Ortiz",
+    "Dana Whitfield",
+    "Lena Park",
+    "Ravi Menon",
+    "Mia Chen"
+  ],
+  "dimensions": [
+    "technical-execution",
+    "cross-team-collaboration",
+    "customer-and-business-impact"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "technical-execution",
+      "cross-team-collaboration",
+      "customer-and-business-impact"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-07-30T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__atlassian",
+  "id": "jira:PLAT-310",
+  "source": "jira",
+  "scope": "PLAT",
+  "kind": "issue",
+  "role": "contributor",
+  "date": "2025-07-30",
+  "title": "PLAT-310 Migrate legacy accounts to the new sign-in",
+  "url": "https://northwind.atlassian.net/browse/PLAT-310",
+  "summary": "Wrote and ran the batch step that moved legacy accounts to the new sign-in service, with a rollback path for each batch."
+}

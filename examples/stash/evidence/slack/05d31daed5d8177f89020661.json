@@ -1,0 +1,39 @@
+{
+  "employer": "northwind",
+  "impact": "",
+  "related_keys": [
+    "github:northwind/pricing-api#412"
+  ],
+  "participants": [
+    "Ravi Menon",
+    "Tomas Berg",
+    "Lena Park",
+    "Dana Whitfield",
+    "Sam Ortiz"
+  ],
+  "dimensions": [
+    "cross-team-collaboration"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "cross-team-collaboration"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-10-06T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__slack",
+  "id": "slack:C04PRICING/1759745000",
+  "source": "slack",
+  "scope": "C04PRICING",
+  "kind": "thread",
+  "role": "contributor",
+  "date": "2025-10-06",
+  "title": "Thread: rollout plan for the quote contract",
+  "url": "https://northwind.slack.com/archives/C04PRICING/p1759745000",
+  "summary": "Agreed the staged rollout with the mobile and receipts teams, and the order surfaces would switch over."
+}

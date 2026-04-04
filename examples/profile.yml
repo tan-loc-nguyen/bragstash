@@ -1,0 +1,26 @@
+name: Priya Raman
+role: Software Engineer
+level: L2
+target_level: L3
+employer: northwind
+collect_from: "2025-06-01"
+confidential_terms:
+  - Project Falcon
+confidential_domains:
+  - northwind.internal
+sources:
+  - source: github
+    scopes: [northwind/pricing-api, northwind/web-app]
+    connector: mcp__github
+  - source: jira
+    scopes: [PRICE, PLAT]
+    connector: mcp__atlassian
+  - source: confluence
+    scopes: [PRICING, OPS]
+    connector: mcp__atlassian
+  - source: slack
+    scopes: [C04PRICING, C04ENG, C04SUPPORT]
+    connector: mcp__slack
+  - source: figma
+    scopes: [K8dX2]
+    connector: mcp__figma

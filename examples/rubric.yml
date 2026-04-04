@@ -1,0 +1,51 @@
+company: Northwind Labs
+levels: [L1, L2, L3, L4]
+dimensions:
+  - id: technical-execution
+    name: Technical execution
+    criteria:
+      L1: Delivers well-scoped tasks with guidance.
+      L2: Delivers features end to end with little guidance.
+      L3: Delivers large, ambiguous work and unblocks others.
+      L4: Delivers org-wide technical outcomes through other teams.
+    rule: { kinds: [pr-authored, issue], roles: [author, contributor] }
+  - id: technical-decision-making
+    name: Technical decision-making
+    criteria:
+      L1: Follows the agreed design.
+      L2: Proposes options for a contained problem.
+      L3: Makes and documents tradeoffs that shape a system.
+      L4: Sets technical direction across several systems.
+    rule: { kinds: [doc, design], keywords: [design, decision, tradeoff, trade-off, options, architecture] }
+  - id: code-review-and-mentoring
+    name: Code review and mentoring
+    criteria:
+      L1: Responds well to review.
+      L2: Gives useful review and helps new teammates.
+      L3: Raises the quality bar of the team through review and coaching.
+      L4: Builds review and mentoring habits across teams.
+    rule: { kinds: [pr-reviewed], roles: [reviewer] }
+  - id: cross-team-collaboration
+    name: Cross-team collaboration
+    criteria:
+      L1: Works well inside the team.
+      L2: Coordinates with adjacent teams on shared work.
+      L3: Leads multi-team work and aligns stakeholders.
+      L4: Resolves conflicts between organisations.
+    rule: { kinds: [thread, meeting], roles: [contributor, author] }
+  - id: reliability-and-operations
+    name: Reliability and operations
+    criteria:
+      L1: Follows runbooks.
+      L2: Fixes production issues and improves alerts.
+      L3: Prevents classes of incidents through design.
+      L4: Owns reliability strategy for a product area.
+    rule: { keywords: [incident, outage, latency, alert, on-call, failover, retry, failures] }
+  - id: customer-and-business-impact
+    name: Customer and business impact
+    criteria:
+      L1: Understands who the work is for.
+      L2: Ties work to a customer or cost outcome.
+      L3: Moves a customer or business metric measurably.
+      L4: Shapes the metrics the business tracks.
+    rule: { keywords: [cost, users, customers, revenue, spend, abandonment, refund, charge] }

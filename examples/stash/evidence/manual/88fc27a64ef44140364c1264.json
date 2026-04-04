@@ -1,0 +1,35 @@
+{
+  "employer": "northwind",
+  "impact": "",
+  "related_keys": [],
+  "participants": [
+    "Jordan Lee"
+  ],
+  "dimensions": [
+    "technical-decision-making",
+    "cross-team-collaboration"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "technical-decision-making",
+      "cross-team-collaboration"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-06-20T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "manual",
+  "id": "manual:2025-06-20-mid-year-review",
+  "source": "manual",
+  "scope": "manual",
+  "kind": "past-review",
+  "role": "recipient",
+  "date": "2025-06-20",
+  "title": "Mid-year review 2025 (manager feedback)",
+  "url": "",
+  "summary": "Mid-year review noted strong execution and asked for more written design thinking and earlier cross-team communication."
+}

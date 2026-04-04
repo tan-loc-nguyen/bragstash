@@ -1,0 +1,38 @@
+{
+  "employer": "northwind",
+  "impact": "",
+  "related_keys": [],
+  "participants": [
+    "Jordan Lee"
+  ],
+  "dimensions": [
+    "cross-team-collaboration"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "cross-team-collaboration"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-10-23T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__slack",
+  "id": "slack:C04ENG/1761200000",
+  "source": "slack",
+  "scope": "C04ENG",
+  "kind": "praise",
+  "role": "recipient",
+  "date": "2025-10-23",
+  "title": "Praise from Jordan Lee after the quote contract rollout",
+  "url": "https://northwind.slack.com/archives/C04ENG/p1761200000",
+  "summary": "Engineering manager recognised the calm way the quote contract rollout was run.",
+  "praise": {
+    "from": "Jordan Lee",
+    "from_role": "Engineering Manager",
+    "quote": "The rollout was the calmest cutover we have had. Everyone knew what was changing and when."
+  }
+}
