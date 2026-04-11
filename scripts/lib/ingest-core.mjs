@@ -58,6 +58,7 @@ async function quarantine(raw, acc, scan, now, reason) {
     reason,
     quarantined_at: now().toISOString(),
   });
+  return meta.id; // the id that is safe to list in summaries
 }
 
 function tagRecord(record, rubric) {
@@ -97,8 +98,7 @@ async function ingestRecords(batch, rubric, scan, now, out) {
     const idAcc = newAcc();
     for (const f of IDENTITY) await redactDeep(raw[f], scan, idAcc);
     if (idAcc.findings || idAcc.unredactable) {
-      await quarantine(raw, idAcc, scan, now, 'secret in identity field');
-      out.quarantined.push(raw.id);
+      out.quarantined.push(await quarantine(raw, idAcc, scan, now, 'secret in identity field'));
       continue;
     }
 

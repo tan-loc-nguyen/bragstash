@@ -103,7 +103,8 @@ describe('no raw content persisted', () => {
     const base = record({ n: 1 });
     const bad = { ...base, [field]: field === 'id' ? 'github:northwind/api#SECRET' : `${base[field]}/SECRET` };
     const s = await ingestBatch(await writeBatch(home, 'a.json', batch([bad])), { scan: secretScan });
-    expect(s.quarantined).toEqual([bad.id]);
+    expect(s.quarantined).toEqual([field === 'id' ? '[REDACTED:test-rule]' : bad.id]);
+    expect(JSON.stringify(s)).not.toContain('SECRET');
     expect(s.new).toBe(0);
     expect(await allFiles(join(home, 'evidence')).catch(() => [])).toEqual([]);
     const names = await fs.readdir(join(home, 'inbox', 'quarantine'));
@@ -111,7 +112,6 @@ describe('no raw content persisted', () => {
     expect(q.reason).toBe('secret in identity field');
     expect(q[field]).toBe('[REDACTED:test-rule]');
     for (const f of await allFiles(home)) {
-      if (f.includes(`${'/'}inbox${'/'}done`)) continue; // summary lists the id as the agent supplied it
       expect(await fs.readFile(f, 'utf8'), f).not.toContain('SECRET');
     }
   });
