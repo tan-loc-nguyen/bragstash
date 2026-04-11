@@ -38,16 +38,24 @@ async function redactDeep(value, scan, acc) {
 
 const newAcc = () => ({ findings: 0, rules: new Set(), unredactable: false });
 
+const IDENTITY = ['id', 'scope', 'url'];
+
 // Metadata only: no text field of the record ever reaches the quarantine folder.
-async function quarantine(raw, acc, scan, now) {
-  const u = typeof raw.url === 'string' ? await scan(raw.url) : null;
+// Identity fields that hit the scanner are written as [REDACTED:<rule>].
+async function quarantine(raw, acc, scan, now, reason) {
+  const meta = { source: raw.source };
+  for (const f of IDENTITY) {
+    const a = newAcc();
+    const v = typeof raw[f] === 'string' ? await redactDeep(raw[f], scan, a) : '';
+    meta[f] = a.findings || a.unredactable ? `[REDACTED:${[...a.rules][0] ?? 'unredactable'}]` : v;
+  }
   await writeJsonAtomic(dataPath('inbox', 'quarantine', fileNameForId(raw.id)), {
-    id: raw.id,
-    source: raw.source,
-    scope: raw.scope,
-    url: u && !u.unredactable ? u.redacted : '',
+    id: meta.id,
+    source: meta.source,
+    scope: meta.scope,
+    url: meta.url,
     rules: [...acc.rules],
-    reason: 'unredactable secret',
+    reason,
     quarantined_at: now().toISOString(),
   });
 }
@@ -85,10 +93,19 @@ async function ingestRecords(batch, rubric, scan, now, out) {
       continue;
     }
 
+    // A hit in an identity field would change the record's identity (dedup, filename), so quarantine it.
+    const idAcc = newAcc();
+    for (const f of IDENTITY) await redactDeep(raw[f], scan, idAcc);
+    if (idAcc.findings || idAcc.unredactable) {
+      await quarantine(raw, idAcc, scan, now, 'secret in identity field');
+      out.quarantined.push(raw.id);
+      continue;
+    }
+
     const acc = newAcc();
     const record = await redactDeep(raw, scan, acc);
     if (acc.unredactable) {
-      await quarantine(raw, acc, scan, now);
+      await quarantine(raw, acc, scan, now, 'unredactable secret');
       out.quarantined.push(raw.id);
       continue;
     }
@@ -125,7 +142,7 @@ async function ingestUpdates(batch, rubric, scan, now, out) {
       const acc = newAcc();
       const impact = await redactDeep(u.impact, scan, acc);
       if (acc.unredactable) {
-        await quarantine(existing, acc, scan, now);
+        await quarantine(existing, acc, scan, now, 'unredactable secret');
         out.quarantined.push(u.id);
         continue;
       }

@@ -91,12 +91,29 @@ describe('no raw content persisted', () => {
     expect(JSON.parse(await fs.readFile(join(home, 'inbox', 'done', done[0]), 'utf8')).quarantined).toEqual([recs[0].id]);
   });
 
-  it('every string field is scanned, not a hand-picked list', async () => {
-    const r = record({ n: 1, employer: 'SECRET-corp', scope: 'northwind/SECRET' });
+  it('other string fields are still redacted and stored', async () => {
+    const r = record({ n: 1, employer: 'SECRET-corp', summary: 'Rotated SECRET here.' });
     await ingestBatch(await writeBatch(home, 'a.json', batch([r])), { scan: secretScan });
     const stored = await readRecord(r.id);
     expect(stored.employer).toBe('[REDACTED:test-rule]-corp');
-    expect(stored.scope).toBe('northwind/[REDACTED:test-rule]');
+    expect(stored.summary).toBe('Rotated [REDACTED:test-rule] here.');
+  });
+
+  it.each(['url', 'scope', 'id'])('a hit in %s quarantines the record instead of redacting it', async (field) => {
+    const base = record({ n: 1 });
+    const bad = { ...base, [field]: field === 'id' ? 'github:northwind/api#SECRET' : `${base[field]}/SECRET` };
+    const s = await ingestBatch(await writeBatch(home, 'a.json', batch([bad])), { scan: secretScan });
+    expect(s.quarantined).toEqual([bad.id]);
+    expect(s.new).toBe(0);
+    expect(await allFiles(join(home, 'evidence')).catch(() => [])).toEqual([]);
+    const names = await fs.readdir(join(home, 'inbox', 'quarantine'));
+    const q = JSON.parse(await fs.readFile(join(home, 'inbox', 'quarantine', names[0]), 'utf8'));
+    expect(q.reason).toBe('secret in identity field');
+    expect(q[field]).toBe('[REDACTED:test-rule]');
+    for (const f of await allFiles(home)) {
+      if (f.includes(`${'/'}inbox${'/'}done`)) continue; // summary lists the id as the agent supplied it
+      expect(await fs.readFile(f, 'utf8'), f).not.toContain('SECRET');
+    }
   });
 });
 
