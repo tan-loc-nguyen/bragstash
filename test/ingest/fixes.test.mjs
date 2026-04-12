@@ -117,6 +117,25 @@ describe('no raw content persisted', () => {
   });
 });
 
+describe('the summary is scanned before output', () => {
+  it('no secret from a rejected record reaches stdout or any file', async () => {
+    const badId = { ...record({ n: 1 }), id: 'github:x#SECRET', summary: '' };
+    const badLocked = record({ n: 2, locked: ['SECRET'] });
+    const badDim = record({ n: 3, dimensions: ['SECRET'] });
+    const badSource = record({ n: 4, source: 'SECRET' });
+    const s = await ingestBatch(await writeBatch(home, 'a.json', batch([badId, badLocked, badDim, badSource])), { scan: secretScan });
+    expect(s.rejected).toHaveLength(4);
+    expect(JSON.stringify(s)).not.toContain('SECRET');
+    expect(s.rejected[0].id).toBe('github:x#[REDACTED:test-rule]');
+    for (const f of await allFiles(home)) expect(await fs.readFile(f, 'utf8'), f).not.toContain('SECRET');
+  });
+
+  it('rejects an update for an unknown id without echoing it', async () => {
+    const s = await ingestBatch(await writeBatch(home, 'u.json', updatesBatch([{ id: 'github:SECRET#1', origin: 'ai', dimensions_add: ['SECRET'] }])), { scan: secretScan });
+    expect(JSON.stringify(s)).not.toContain('SECRET');
+  });
+});
+
 describe('cursor and rejected records', () => {
   it('caps the advance just before the oldest rejected record', async () => {
     const good = record({ n: 1, updated_at: '2025-11-10T00:00:00Z' });

@@ -54,7 +54,7 @@ describe('ingestBatch', () => {
     const bad = record({ n: 4, dimensions: ['not-a-dimension'] });
     const s = await ingestBatch(await writeBatch(home, 'a.json', batch([bad])), { scan: cleanScan });
     expect(s.rejected).toHaveLength(1);
-    expect(s.rejected[0].errors.join(' ')).toMatch(/not-a-dimension/);
+    expect(s.rejected[0].errors.join(' ')).toMatch(/dimensions\[0\] is not in the rubric/);
     expect(await readRecord(bad.id)).toBeNull();
   });
 

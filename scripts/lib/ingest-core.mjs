@@ -38,6 +38,20 @@ async function redactDeep(value, scan, acc) {
 
 const newAcc = () => ({ findings: 0, rules: new Set(), unredactable: false });
 
+// Last line of defence: deep-scan every string in the summary before it is printed or stored.
+async function scrubSummary(value, scan) {
+  if (typeof value === 'string') {
+    const res = await scan(value);
+    if (res.unredactable) return `[REDACTED:${res.findings[0]?.rule ?? 'unredactable'}]`;
+    return res.redacted;
+  }
+  if (Array.isArray(value)) return Promise.all(value.map((v) => scrubSummary(v, scan)));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(await Promise.all(Object.entries(value).map(async ([k, v]) => [k, await scrubSummary(v, scan)])));
+  }
+  return value;
+}
+
 const IDENTITY = ['id', 'scope', 'url'];
 
 // Metadata only: no text field of the record ever reaches the quarantine folder.
@@ -83,8 +97,8 @@ async function ingestRecords(batch, rubric, scan, now, out) {
     const id = raw && typeof raw === 'object' ? raw.id ?? null : null;
     const errors = [...validateRecord(raw).errors];
     if (!errors.length) {
-      if (raw.source !== batch.source) errors.push(`record source "${raw.source}" does not match batch source "${batch.source}"`);
-      for (const d of raw.dimensions) if (!known.has(d)) errors.push(`dimension not in rubric: ${d}`);
+      if (raw.source !== batch.source) errors.push('source does not match the batch source');
+      raw.dimensions.forEach((d, i) => { if (!known.has(d)) errors.push(`dimensions[${i}] is not in the rubric`); });
     }
     if (errors.length) {
       out.rejected.push({ index, id, errors });
@@ -128,8 +142,8 @@ async function ingestUpdates(batch, rubric, scan, now, out) {
   for (const [index, u] of batch.updates.entries()) {
     const errors = [...validateUpdate(u).errors];
     if (!errors.length) {
-      for (const d of u.dimensions_add) if (!known.has(d)) errors.push(`dimension not in rubric: ${d}`);
-      if (!(await readRecord(u.id))) errors.push(`unknown record: ${u.id}`);
+      u.dimensions_add.forEach((d, i) => { if (!known.has(d)) errors.push(`dimensions_add[${i}] is not in the rubric`); });
+      if (!(await readRecord(u.id))) errors.push('id does not match a stored record');
     }
     if (errors.length) {
       out.rejected.push({ index, id: u?.id ?? null, errors });
@@ -192,10 +206,11 @@ export async function ingestBatch(batchPath, { scan = scanText, now = () => new 
   out.cursor.high_watermark = cursors[key]?.high_watermark ?? before;
 
   // Keep only the summary: the original batch may hold unredacted text and raw fields of rejected records.
+  const safe = await scrubSummary(out, scan);
   const stamp = now().toISOString().replaceAll(':', '-');
-  await writeJsonAtomic(dataPath('inbox', 'done', `${basename(batchPath, '.json')}.${stamp}.json`), out);
+  await writeJsonAtomic(dataPath('inbox', 'done', `${basename(batchPath, '.json')}.${stamp}.json`), safe);
   await fs.rm(batchPath);
-  return out;
+  return safe;
 }
 
 // Re-applies the rubric rules to every stored record. Only ever adds dimensions.
