@@ -39,17 +39,18 @@ export function validateRecord(r) {
   if (!isObj(r)) return result(['record must be an object']);
   const errors = [];
 
-  for (const key of Object.keys(r)) {
+  // Only names from the constants are echoed; keys the caller supplied are reported by position.
+  Object.keys(r).forEach((key, i) => {
     if (RAW_FIELDS.includes(key)) errors.push(`raw content field not allowed: ${key}`);
     else if (VOLUME_FIELDS.includes(key)) errors.push(`volume field not allowed: ${key}`);
-    else if (!EVIDENCE_FIELDS.has(key)) errors.push(`unknown field: ${key}`);
-  }
+    else if (!EVIDENCE_FIELDS.has(key)) errors.push(`unknown field at position ${i}`);
+  });
   for (const key of REQUIRED) if (!(key in r)) errors.push(`missing required field: ${key}`);
 
   if ('id' in r) nonEmptyStr(errors, r, 'id');
   if ('source' in r) {
     if (!isStr(r.source) || !SOURCE.test(r.source)) errors.push('source must be lowercase letters, digits and dashes');
-    else if (isStr(r.id) && !r.id.startsWith(`${r.source}:`)) errors.push(`id must start with "${r.source}:"`);
+    else if (isStr(r.id) && !r.id.startsWith(`${r.source}:`)) errors.push('id must start with its source prefix');
   }
   if ('scope' in r) nonEmptyStr(errors, r, 'scope');
   if ('kind' in r && !KINDS.includes(r.kind)) errors.push(`kind must be one of: ${KINDS.join(', ')}`);
@@ -79,7 +80,7 @@ export function validateRecord(r) {
     const o = r.dimension_origin;
     if (!isObj(o)) errors.push('dimension_origin must be an object');
     else {
-      for (const k of Object.keys(o)) if (!['rule', 'ai', 'manual'].includes(k)) errors.push(`dimension_origin has unknown key: ${k}`);
+      Object.keys(o).forEach((k, i) => { if (!['rule', 'ai', 'manual'].includes(k)) errors.push(`dimension_origin has an unknown key at position ${i}`); });
       for (const k of ['rule', 'ai', 'manual']) if (k in o && !isStrArr(o[k])) errors.push(`dimension_origin.${k} must be an array of strings`);
     }
   }
@@ -87,7 +88,7 @@ export function validateRecord(r) {
   if ('redactions' in r && !(Number.isInteger(r.redactions) && r.redactions >= 0)) errors.push('redactions must be a non-negative integer');
   if ('locked' in r) {
     if (!isStrArr(r.locked)) errors.push('locked must be an array of strings');
-    else for (const f of r.locked) if (!EVIDENCE_FIELDS.has(f)) errors.push(`locked names an unknown field: ${f}`);
+    else r.locked.forEach((f, i) => { if (!EVIDENCE_FIELDS.has(f)) errors.push(`locked[${i}] names an unknown field`); });
   }
 
   if (r.kind === 'praise' && !('praise' in r)) errors.push('praise is required when kind is praise');
@@ -95,7 +96,7 @@ export function validateRecord(r) {
     if (r.kind !== 'praise') errors.push('praise is allowed only when kind is praise');
     if (!isObj(r.praise)) errors.push('praise must be an object');
     else {
-      for (const k of Object.keys(r.praise)) if (!['from', 'from_role', 'quote'].includes(k)) errors.push(`praise has unknown key: ${k}`);
+      Object.keys(r.praise).forEach((k, i) => { if (!['from', 'from_role', 'quote'].includes(k)) errors.push(`praise has an unknown key at position ${i}`); });
       for (const k of ['from', 'from_role']) if (!isStr(r.praise[k])) errors.push(`praise.${k} must be a string`);
       nonEmptyStr(errors, r.praise, 'quote', LIMITS.praise_quote, 'praise.');
     }
@@ -120,7 +121,7 @@ export function withDefaults(r) {
 export function validateUpdate(u) {
   if (!isObj(u)) return result(['update must be an object']);
   const errors = [];
-  for (const key of Object.keys(u)) if (!['id', 'origin', 'dimensions_add', 'impact'].includes(key)) errors.push(`unknown field: ${key}`);
+  Object.keys(u).forEach((key, i) => { if (!['id', 'origin', 'dimensions_add', 'impact'].includes(key)) errors.push(`unknown field at position ${i}`); });
   nonEmptyStr(errors, u, 'id');
   if (!['ai', 'manual'].includes(u.origin)) errors.push('origin must be "ai" or "manual"');
   if (!isStrArr(u.dimensions_add)) errors.push('dimensions_add must be an array of strings');
@@ -162,20 +163,20 @@ export function validateRubric(r) {
       const p = `dimensions[${i}].`;
       if (!isObj(d)) return errors.push(`dimensions[${i}] must be an object`);
       if (!isStr(d.id) || !KEBAB.test(d.id)) errors.push(`${p}id must be kebab-case`);
-      else if (seen.has(d.id)) errors.push(`${p}id "${d.id}" is duplicated`);
+      else if (seen.has(d.id)) errors.push(`${p}id is duplicated`);
       else seen.add(d.id);
       nonEmptyStr(errors, d, 'name', 0, p);
       if (!isObj(d.criteria)) errors.push(`${p}criteria must be an object`);
       else {
-        for (const [lvl, text] of Object.entries(d.criteria)) {
-          if (levelsOk && !r.levels.includes(lvl)) errors.push(`${p}criteria has level "${lvl}" that is not in levels`);
-          if (!isStr(text)) errors.push(`${p}criteria.${lvl} must be a string`);
+        for (const [li, [lvl, text]] of Object.entries(d.criteria).entries()) {
+          if (levelsOk && !r.levels.includes(lvl)) errors.push(`${p}criteria has a level at position ${li} that is not in levels`);
+          if (!isStr(text)) errors.push(`${p}criteria[${li}] must be a string`);
         }
       }
       if ('rule' in d) {
         const rule = d.rule;
         if (!isObj(rule)) return errors.push(`${p}rule must be an object`);
-        for (const k of Object.keys(rule)) if (!['kinds', 'roles', 'keywords'].includes(k)) errors.push(`${p}rule has unknown key: ${k}`);
+        Object.keys(rule).forEach((k, i) => { if (!['kinds', 'roles', 'keywords'].includes(k)) errors.push(`${p}rule has an unknown key at position ${i}`); });
         if ('kinds' in rule && !(isStrArr(rule.kinds) && rule.kinds.every((k) => KINDS.includes(k)))) errors.push(`${p}rule.kinds must be an array of valid kinds`);
         if ('roles' in rule && !(isStrArr(rule.roles) && rule.roles.every((k) => ROLES.includes(k)))) errors.push(`${p}rule.roles must be an array of valid roles`);
         if ('keywords' in rule && !isStrArr(rule.keywords)) errors.push(`${p}rule.keywords must be an array of strings`);

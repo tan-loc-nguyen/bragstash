@@ -77,7 +77,8 @@ describe('validateRecord', () => {
   it('rejects an unknown field foo', () => {
     const res = validateRecord({ ...record(), foo: 1 });
     expect(res.ok).toBe(false);
-    expect(res.errors.join('\n')).toContain('foo');
+    expect(res.errors.join('\n')).toContain('unknown field at position');
+    expect(res.errors.join('\n')).not.toContain('foo');
   });
 
   it('enforces the summary limit at 400', () => {
@@ -236,5 +237,36 @@ describe('validateTemplateMeta', () => {
     const m = meta();
     delete m.uses_fields;
     expect(validateTemplateMeta(m).ok).toBe(false);
+  });
+});
+
+describe('validator errors never echo values', () => {
+  const S = 'ghp_SECRETSHAPED0123456789abcdef';
+  const bad = {
+    id: `${S}:1`, source: 'github', scope: S, kind: S, role: S, title: 1, url: 1, date: S, updated_at: S, employer: 1,
+    summary: S.repeat(20), dimensions: [S, 1], collected_at: S, agent: S, connector: 1,
+    impact: S.repeat(20), related_keys: [S, 1], participants: [S, 1],
+    dimension_origin: { [S]: [S], rule: [1], ai: S }, content_hash: 1, redactions: S, locked: [S],
+    praise: { [S]: S, from: 1, quote: S.repeat(20) }, [S]: S,
+  };
+  const all = (res) => res.errors.join('\n');
+
+  it('validateRecord', () => {
+    const res = validateRecord(bad);
+    expect(res.ok).toBe(false);
+    expect(all(res)).not.toContain('SECRETSHAPED');
+    expect(all(validateRecord({ ...bad, source: S }))).not.toContain('SECRETSHAPED');
+  });
+  it('validateUpdate and validateBatch', () => {
+    const upd = { id: 1, origin: S, dimensions_add: [S, 1], impact: S.repeat(20), [S]: 1 };
+    expect(all(validateUpdate(upd))).not.toContain('SECRETSHAPED');
+    const b = { op: S, source: 1, scope: 1, connector: 1, agent: S, complete: S, window: S, updates: [upd] };
+    expect(all(validateBatch(b))).not.toContain('SECRETSHAPED');
+  });
+  it('validateRubric', () => {
+    const r = { company: 1, levels: [S], dimensions: [{ id: S, name: 1, criteria: { [S]: 1 }, rule: { [S]: 1, kinds: [S], roles: [S], keywords: S } }, { id: S, name: 1, criteria: 1 }] };
+    expect(all(validateRubric(r))).not.toContain('SECRETSHAPED');
+    const dup = { company: 'a', levels: ['L1'], dimensions: [{ id: 'a-b', name: 'x', criteria: {} }, { id: 'a-b', name: 'x', criteria: {} }] };
+    expect(all(validateRubric(dup))).toContain('duplicated');
   });
 });
