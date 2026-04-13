@@ -128,6 +128,31 @@ describe('paths with spaces survive in every scheduler file', () => {
   });
 });
 
+describe('special characters in paths', () => {
+  const odd = { ...base, repo: "/Users/A&B <x> 'q' 50% $HOME/bragstash" };
+  const sysUnq = (line) => [...line.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, '$1').replace(/%%/g, '%').replace(/\$\$/g, '$'));
+  it('launchd and task scheduler stay well formed and keep the path', () => {
+    const script = `${odd.repo}/scripts/run-scheduled.mjs`;
+    const plist = file(launchd.render(odd), /\.plist$/);
+    assertWellFormed(plist);
+    expect([...plist.matchAll(/<string>([^<]*)<\/string>/g)].map((m) => xmlUnescape(m[1]))).toContain(script);
+    const xml = file(taskscheduler.render(odd), /\.xml$/);
+    assertWellFormed(xml);
+    expect(xmlUnescape(xml.match(/<Command>([^<]*)<\/Command>/)[1])).toBe(odd.nodePath);
+    expect(xmlUnescape(xml.match(/<Arguments>([^<]*)<\/Arguments>/)[1])).toBe(`"${script}"`);
+  });
+  it('systemd escapes %, $ and quotes in ExecStart', () => {
+    const svc = file(systemd.render(odd), /\.service$/);
+    const exec = svc.split('\n').find((l) => l.startsWith('ExecStart='));
+    expect(exec).toContain('$$HOME');
+    expect(exec).toContain('50%%');
+    expect(sysUnq(exec)).toEqual([odd.nodePath, `${odd.repo}/scripts/run-scheduled.mjs`]);
+  });
+  it('cron single-quotes embedded quotes', () => {
+    expect(file(cron.render(odd), /./)).toContain("'\\''q'\\''");
+  });
+});
+
 describe('every scheduler file runs at low priority', () => {
   it('has a priority setting in each mechanism', () => {
     expect(file(launchd.render(base), /\.plist$/)).toContain('Background');

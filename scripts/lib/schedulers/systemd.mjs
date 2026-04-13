@@ -7,8 +7,8 @@ export const mechanism = 'systemd';
 const unitDir = (home) => joinAny(home, '.config', 'systemd', 'user');
 const DAYS = { daily: '', weekdays: 'Mon..Fri ', weekly: 'Mon ' };
 
-// systemd treats backslash and double quote specially inside quotes, and % as a specifier.
-const q = (v) => `"${String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%')}"`;
+// systemd treats backslash and double quote specially inside quotes, % as a specifier and $ as variable expansion.
+const q = (v) => `"${String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%').replace(/\$/g, () => '$$')}"`;
 const pct = (v) => String(v).replace(/%/g, '%%');
 const two = (n) => String(n).padStart(2, '0');
 

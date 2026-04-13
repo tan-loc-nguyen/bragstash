@@ -73,7 +73,7 @@ Owned by Phase 0. Changes go through the orchestrator.
 - **`cursors.json`:** `{ "<source>|<scope>": { "high_watermark": ISO, "backfill": { "next_window_to": ISO|null } } }`
 - **`runs.log`** (JSONL): `{run_id, mode, started, finished, missed?:{scheduled_for, action:"notified"|"caught-up"}, per_source:{<source>:{status,new,updated,redactions,quarantined,error}}, acknowledged:false}`. A `notified` miss is an unacknowledged failure until `ack`.
 - **`schedule.json`:** `{cadence, at:"02:00", on_missed:"notify"|"catch-up", last_slot_handled: ISO|null}`. The default `on_missed` is `notify`.
-- **`headless.json`** (written by setup): `{claude_path, node_path, allowed_tools:[...], disallowed_tools:[...], mapped_servers:[...], cadence}`
+- **`headless.json`** (written by setup): `{claude_path, node_path, allowed_tools:[...], disallowed_tools:[...], mapped_servers:[{source, server}], cadence}`. `server` is the MCP server name as it appears in the init event's `mcp_servers[].name`; the runner records a failed connection under `source`. `per_source` keys are always profile source names, plus the reserved pseudo-sources `claude`, `validate`, `guard` and `runner`.
 - **`collect.lock`:** `{pid, started}`
 
 **Skill and template frontmatter:**

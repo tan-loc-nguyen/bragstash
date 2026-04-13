@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { dataRoot as defaultDataRoot } from './paths.mjs';
 
 // Edit rule for the inbox. Relative when the data root is inside the repo, else `//<absolute>`.
 export function inboxRule(repo, dataRoot) {
@@ -15,7 +16,7 @@ export function inboxRule(repo, dataRoot) {
 // inherits the user's default (maybe auto), and --allowedTools only adds permissions.
 // Never add --bare, --setting-sources or --strict-mcp-config: they drop the claude.ai connectors.
 // The prompt comes first because --allowedTools and --disallowedTools are variadic.
-export function buildClaudeArgs(headless, repo, { dataRoot }) {
+export function buildClaudeArgs(headless, repo, { dataRoot = defaultDataRoot() } = {}) {
   const allowed = [
     inboxRule(repo, dataRoot),
     'Bash(node scripts/ingest.mjs *)',

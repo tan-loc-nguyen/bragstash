@@ -3,6 +3,8 @@ import { begin, source, end, list, unacked, ack } from '../../scripts/lib/runs-l
 import { LockedError } from '../../scripts/lib/lock.mjs';
 import { main } from '../../scripts/runs.mjs';
 import { UsageError } from '../../scripts/lib/cli.mjs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { tmpHome, cleanup } from './helpers.mjs';
 
 let home;
@@ -49,6 +51,44 @@ describe('runs log', () => {
   it('list returns the last n', async () => {
     for (let i = 0; i < 3; i++) await end((await begin('interactive')).run_id);
     expect(await list(2)).toHaveLength(2);
+  });
+});
+
+describe('lock ownership and concurrency', () => {
+  it('begin stores the run_id in the lock', async () => {
+    const { run_id } = await begin('scheduled');
+    const held = JSON.parse(await fs.readFile(path.join(home, 'state', 'collect.lock'), 'utf8'));
+    expect(held.run_id).toBe(run_id);
+  });
+  it('end with an unknown id leaves another run lock in place', async () => {
+    const a = await begin('interactive');
+    await expect(end('bogus-id')).rejects.toThrow(/no such run/);
+    await expect(begin('scheduled')).rejects.toBeInstanceOf(LockedError);
+    await end(a.run_id);
+  });
+  it('ending an already finished run does not release a newer run lock', async () => {
+    const a = await begin('interactive');
+    await end(a.run_id);
+    const b = await begin('interactive');
+    await end(a.run_id);
+    await expect(begin('scheduled')).rejects.toBeInstanceOf(LockedError);
+    await end(b.run_id);
+  });
+  it('5 concurrent source calls all land', async () => {
+    const { run_id } = await begin('scheduled');
+    const names = ['a', 'b', 'c', 'd', 'e'];
+    await Promise.all(names.map((n) => source('current', n, { status: 'ok', new: 1 })));
+    const [run] = await list(1);
+    expect(Object.keys(run.per_source).sort()).toEqual(names);
+    await end(run_id);
+  });
+  it('ack is folded and survives later events', async () => {
+    const { run_id } = await begin('scheduled');
+    await source(run_id, 'x', { status: 'failed' });
+    await end(run_id);
+    await ack();
+    expect(await unacked()).toEqual([]);
+    expect((await list(1))[0].acknowledged).toBe(true);
   });
 });
 

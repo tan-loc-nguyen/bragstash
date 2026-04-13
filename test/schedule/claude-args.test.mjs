@@ -48,6 +48,12 @@ describe('buildClaudeArgs', () => {
   });
 });
 
+describe('default dataRoot', () => {
+  it('works with the two-argument call', () => {
+    expect(() => buildClaudeArgs(headless, repo)).not.toThrow();
+  });
+});
+
 describe('inboxRule', () => {
   it('is relative when the data root is inside the repo', () => {
     expect(inboxRule('/r/repo', '/r/repo/data')).toBe('Edit(./data/inbox/**)');

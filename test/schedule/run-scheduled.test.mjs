@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { runScheduled } from '../../scripts/run-scheduled.mjs';
+import { runScheduled, jobEnv } from '../../scripts/run-scheduled.mjs';
 import { list, unacked } from '../../scripts/lib/runs-log.mjs';
 import { acquire } from '../../scripts/lib/lock.mjs';
 import { tmpHome, cleanup } from './helpers.mjs';
@@ -16,7 +16,7 @@ const readState = async (name) => JSON.parse(await fs.readFile(state(name), 'utf
 
 const headless = {
   claude_path: '/usr/local/bin/claude', node_path: '/usr/local/bin/node', allowed_tools: [], disallowed_tools: [],
-  mapped_servers: ['claude.ai Google Drive'], cadence: 'daily',
+  mapped_servers: [{ source: 'gdrive', server: 'claude.ai Google Drive' }], cadence: 'daily',
 };
 // Monday 2025-11-30
 const at = (h, m = 0) => new Date(2025, 10, 30, h, m);
@@ -76,13 +76,13 @@ describe('run-scheduled', () => {
     const d = deps({ spawnClaude: vi.fn(async () => ({ code: 0, stdout: stream({ driveStatus: 'failed' }), timedOut: false })) });
     const res = await runScheduled(d);
     expect(res.status).toBe('failed');
-    expect(res.per_source['claude.ai Google Drive']).toMatchObject({ status: 'failed', error: 'needs-auth' });
+    expect(res.per_source.gdrive).toMatchObject({ status: 'failed', error: 'needs-auth' });
     expect(d.notify).toHaveBeenCalledTimes(1);
     expect(await unacked()).toHaveLength(1);
   });
 
   it('a mapped server absent from the init event also counts as needs-auth', async () => {
-    await writeState('headless.json', { ...headless, mapped_servers: ['github'] });
+    await writeState('headless.json', { ...headless, mapped_servers: [{ source: 'github', server: 'github-mcp' }] });
     const res = await runScheduled(deps());
     expect(res.per_source.github).toMatchObject({ status: 'failed', error: 'needs-auth' });
   });
@@ -91,12 +91,12 @@ describe('run-scheduled', () => {
     const d = deps({
       spawnClaude: vi.fn(async () => {
         const { source } = await import('../../scripts/lib/runs-log.mjs');
-        await source('current', 'claude.ai Google Drive', { status: 'ok', new: 5 });
+        await source('current', 'gdrive', { status: 'ok', new: 5 });
         return { code: 0, stdout: stream(), timedOut: false };
       }),
     });
     const res = await runScheduled(d);
-    expect(res.per_source['claude.ai Google Drive']).toMatchObject({ status: 'ok', new: 5 });
+    expect(res.per_source.gdrive).toMatchObject({ status: 'ok', new: 5 });
   });
 
   it('fails and notifies when claude times out, still releasing the lock', async () => {
@@ -149,10 +149,94 @@ describe('run-scheduled', () => {
     await held.release();
   });
 
-  it('throws NotSetUpError and leaves no run when headless.json is missing', async () => {
+  it('missing headless.json: records a runner failure, notifies, still throws not-set-up, frees the lock', async () => {
     await fs.rm(state('headless.json'));
-    await expect(runScheduled(deps())).rejects.toThrow(/not set up/);
-    expect(await list(5)).toEqual([]);
+    const d = deps();
+    await expect(runScheduled(d)).rejects.toThrow(/not set up/);
+    const [run] = await list(5);
+    expect(run.per_source.runner.status).toBe('failed');
+    expect(d.notify).toHaveBeenCalledTimes(1);
+    await (await acquire()).release();
+  });
+
+  it('corrupt schedule.json: runner failure recorded, notified, status failed', async () => {
+    await fs.writeFile(state('schedule.json'), '{ nope');
+    const d = deps();
+    const res = await runScheduled(d);
+    expect(res.status).toBe('failed');
+    expect(res.per_source.runner.status).toBe('failed');
+    expect(d.notify).toHaveBeenCalledTimes(1);
+    expect(await unacked()).toHaveLength(1);
+    await (await acquire()).release();
+  });
+
+  it('snapshot throwing after begin is recorded as a runner failure', async () => {
+    const d = deps({ snapshot: vi.fn(async () => { throw new Error('EMFILE boom'); }) });
+    const res = await runScheduled(d);
+    expect(res.status).toBe('failed');
+    expect(res.per_source.runner.error).toMatch(/EMFILE boom/);
+    expect(d.notify).toHaveBeenCalledTimes(1);
+    expect(d.spawnClaude).not.toHaveBeenCalled();
+    await (await acquire()).release();
+  });
+
+  it('a schedule.json write failure is recorded as a runner failure', async () => {
+    const d = deps({ writeJson: vi.fn(async () => { throw new Error('EROFS'); }) });
+    const res = await runScheduled(d);
+    expect(res.status).toBe('failed');
+    expect(res.per_source.runner.error).toMatch(/EROFS/);
+    expect(d.notify).toHaveBeenCalledTimes(1);
+    await (await acquire()).release();
+  });
+
+  it('a run-log write failure after begin still notifies and frees the lock', async () => {
+    const d = deps({
+      spawnClaude: vi.fn(async () => {
+        await fs.rm(state('runs.log'));
+        await fs.mkdir(state('runs.log')); // every later log write now fails
+        return { code: 0, stdout: stream({ driveStatus: 'failed' }), timedOut: false };
+      }),
+    });
+    const res = await runScheduled(d);
+    expect(res.status).toBe('failed');
+    expect(d.notify).toHaveBeenCalledTimes(1);
+    await (await acquire()).release();
+  });
+
+  it('permission denials are failures: notified and unacked, with the tool names', async () => {
+    const out = [
+      { type: 'system', subtype: 'init', mcp_servers: [{ name: 'claude.ai Google Drive', status: 'connected' }] },
+      { type: 'result', subtype: 'success', is_error: false, permission_denials: [{ tool_name: 'Write' }, { tool_name: 'Bash' }] },
+    ].map((e) => JSON.stringify(e)).join('\n');
+    const d = deps({ spawnClaude: vi.fn(async () => ({ code: 0, stdout: out, timedOut: false })) });
+    const res = await runScheduled(d);
+    expect(res.status).toBe('failed');
+    expect(res.per_source.claude).toMatchObject({ status: 'failed' });
+    expect(res.per_source.claude.error).toMatch(/Write.*Bash/);
+    expect(d.notify).toHaveBeenCalledTimes(1);
+    expect(await unacked()).toHaveLength(1);
+  });
+
+  it('uses 02:00 in the missed message when schedule.json has no at', async () => {
+    await writeState('schedule.json', { cadence: 'daily', on_missed: 'notify', last_slot_handled: null });
+    const d = deps({ now: () => at(8, 15) });
+    await runScheduled(d);
+    expect(d.notify.mock.calls[0][1]).toContain('the 02:00 collection');
+  });
+});
+
+describe('jobEnv', () => {
+  const h = { node_path: 'C:\\Program Files\\nodejs\\node.exe', claude_path: 'C:\\Users\\Me\\bin\\claude.exe' };
+  it('windows: prepends to the inherited Path, keeps its key name, no duplicate, no posix dirs', () => {
+    const env = jobEnv(h, { Path: 'C:\\Windows\\System32', SystemRoot: 'C:\\Windows' }, 'win32');
+    expect(Object.keys(env).filter((k) => k.toLowerCase() === 'path')).toEqual(['Path']);
+    expect(env.Path).toBe('C:\\Program Files\\nodejs;C:\\Users\\Me\\bin;C:\\Windows\\System32');
+    expect(env.SystemRoot).toBe('C:\\Windows');
+  });
+  it('posix: prepends node and claude dirs, keeps the inherited PATH, adds the standard dirs', () => {
+    const env = jobEnv({ node_path: '/n/bin/node', claude_path: '/c/bin/claude' }, { PATH: '/opt/x:/usr/bin', HOME: '/h' }, 'linux');
+    expect(env.PATH).toBe('/n/bin:/c/bin:/opt/x:/usr/bin:/usr/local/bin:/bin');
+    expect(env.HOME).toBe('/h');
   });
 });
 

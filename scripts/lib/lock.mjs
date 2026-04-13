@@ -27,20 +27,26 @@ async function readHeld(file) {
   }
 }
 
-// Unconditional removal. runs end releases a lock taken by an earlier process (runs begin).
-export async function release() {
+// runs end releases a lock taken by an earlier process (runs begin). With runId, the lock is
+// removed only if it belongs to that run; without, unconditionally.
+export async function release({ runId } = {}) {
+  if (runId !== undefined) {
+    const held = await readHeld(lockFile());
+    if (!held || held.run_id !== runId) return false;
+  }
   await fs.rm(lockFile(), { force: true });
+  return true;
 }
 
 // Creates state/collect.lock with `wx`. A lock older than 2 hours is replaced.
-export async function acquire({ now = Date.now() } = {}) {
+export async function acquire({ now = Date.now(), runId } = {}) {
   const file = lockFile();
   await fs.mkdir(dirname(file), { recursive: true });
   const nowMs = +now;
   const started = new Date(nowMs).toISOString();
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      await fs.writeFile(file, JSON.stringify({ pid: process.pid, started }) + '\n', { flag: 'wx' });
+      await fs.writeFile(file, JSON.stringify({ pid: process.pid, started, ...(runId ? { run_id: runId } : {}) }) + '\n', { flag: 'wx' });
       return {
         async release() {
           const held = await readHeld(file);
