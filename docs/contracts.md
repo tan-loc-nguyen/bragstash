@@ -71,7 +71,15 @@ Owned by Phase 0. Changes go through the orchestrator.
 
 **State files** (under `dataRoot()/state/`):
 - **`cursors.json`:** `{ "<source>|<scope>": { "high_watermark": ISO, "backfill": { "next_window_to": ISO|null } } }`
-- **`runs.log`** (JSONL): `{run_id, mode, started, finished, missed?:{scheduled_for, action:"notified"|"caught-up"}, per_source:{<source>:{status,new,updated,redactions,quarantined,error}}, acknowledged:false}`. A `notified` miss is an unacknowledged failure until `ack`.
+- **`runs.log`** (JSONL): an append-only event log, one event per line, so parallel `runs source` calls cannot lose updates. Events:
+  - `{event:"begin", run:{run_id, mode, started, finished:null, per_source:{}, acknowledged:false}}`
+  - `{event:"skipped", run:{...as begin, plus skipped:"locked", finished set, acknowledged:true}}`
+  - `{event:"source", run_id, name, fields:{status,new,updated,redactions,quarantined,error}}` (merged into `per_source[name]`)
+  - `{event:"missed", run_id, missed:{scheduled_for, action:"notified"|"caught-up"}}`
+  - `{event:"end", run_id, finished}`
+  - `{event:"discard", run_id}`
+  - `{event:"ack", run_ids:[...]}`
+  - Folded on read into run objects `{run_id, mode, started, finished, missed?, skipped?, per_source:{<source>:{status,new,updated,redactions,quarantined,error}}, acknowledged}`. Those objects come only from `runs.mjs list|unacked` or `scripts/lib/runs-log.mjs`; nothing else may parse the file directly. A `notified` miss is an unacknowledged failure until `ack`.
 - **`schedule.json`:** `{cadence, at:"02:00", on_missed:"notify"|"catch-up", last_slot_handled: ISO|null}`. The default `on_missed` is `notify`.
 - **`headless.json`** (written by setup): `{claude_path, node_path, allowed_tools:[...], disallowed_tools:[...], mapped_servers:[{source, server}], cadence}`. `server` is the MCP server name as it appears in the init event's `mcp_servers[].name`; the runner records a failed connection under `source`. `per_source` keys are always profile source names, plus the reserved pseudo-sources `claude`, `validate`, `guard` and `runner`.
 - **`collect.lock`:** `{pid, started}`
