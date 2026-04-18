@@ -18,6 +18,8 @@ framing:
   - "Keep a measured, factual tone. Concede what the evidence supports the other side on."
   - "State the deadline and what the user will do before it."
   - "Include the line: This document is career guidance, not legal advice."
+uncited_sections: ["Concerns raised"]
+required_lines: ["This document is career guidance, not legal advice."]
 uses_fields: [id, title, summary, impact, date, kind, role, praise]
 ---
 

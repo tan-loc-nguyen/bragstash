@@ -19,6 +19,7 @@ framing:
   - "Lead each period with the outcome, then what the user did."
   - "Show praise separately; it is not evidence of output."
   - "End with the section 'Anything the tools missed?' and ask the user what is missing. Route their answers to /bragstash:log."
+uncited_sections: ["Anything the tools missed?"]
 uses_fields: [id, title, summary, impact, date, kind, role, praise]
 ---
 

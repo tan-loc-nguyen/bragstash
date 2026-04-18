@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import { parseArgs } from 'node:util';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { runCli, UsageError } from './lib/cli.mjs';
 import { loadProfile, loadTemplate } from './lib/config.mjs';
 import { listRecords, readRecord } from './lib/evidence-read.mjs';
@@ -8,6 +10,7 @@ import { dataPath } from './lib/paths.mjs';
 import { checkDraft } from './lib/output-checks.mjs';
 import { splitExternal } from './lib/split-external.mjs';
 import { scanText } from './lib/secrets.mjs';
+import { localDate } from './lib/select-core.mjs';
 
 function parse() {
   try {
@@ -20,10 +23,48 @@ function parse() {
   }
 }
 
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const exists = (file) => fs.access(file).then(() => true, () => false);
+
+// Writes text atomically (temp file, then a link that fails if the target exists).
+// Returns false when the target already exists, so the caller can pick another name.
+async function writeNewFile(file, text) {
+  const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  await fs.writeFile(tmp, text);
+  try {
+    await fs.link(tmp, file);
+    return true;
+  } catch (err) {
+    if (err.code === 'EEXIST') return false;
+    if (err.code === 'EPERM' || err.code === 'ENOTSUP' || err.code === 'EXDEV') {
+      if (await exists(file)) return false;
+      await fs.rename(tmp, file); // filesystem without hard links
+      return true;
+    }
+    throw err;
+  } finally {
+    await fs.rm(tmp, { force: true });
+  }
+}
+
+// Saves the document (and its appendix) as <base>.md, or <base>-2.md, <base>-3.md... if taken.
+async function saveOutput(dir, base, body, appendix) {
+  await fs.mkdir(dir, { recursive: true });
+  for (let n = 1; ; n++) {
+    const stem = n === 1 ? base : `${base}-${n}`;
+    const document = join(dir, `${stem}.md`);
+    const appendixFile = join(dir, `${stem}-appendix.md`);
+    if (appendix !== null && (await exists(appendixFile))) continue;
+    if (!(await writeNewFile(document, body))) continue;
+    if (appendix !== null) {
+      if (!(await writeNewFile(appendixFile, appendix))) {
+        await fs.rm(document, { force: true });
+        continue;
+      }
+      return { document, appendix: appendixFile };
+    }
+    return { document };
+  }
+}
 
 // The shareable text never repeats a confidential term, so its Problems block drops messages for `external`.
 function problemsBlock(problems) {
@@ -59,17 +100,9 @@ runCli(async () => {
   if (values.save && (result.pass || values.force)) {
     let body = markdown.replace(/^﻿/, '');
     let appendix = null;
-    if (meta.audience_scope === 'external') ({ document: body, appendix } = splitExternal(body));
+    if (meta.audience_scope === 'external') ({ document: body, appendix } = splitExternal(body, { evidenceUrls, confidentialDomains: profile.confidential_domains ?? [] }));
     if (!result.pass) body = problemsBlock(result.problems) + body;
-    const base = `${values.type}-${today()}`;
-    await fs.mkdir(dataPath('output'), { recursive: true });
-    const document = dataPath('output', `${base}.md`);
-    await fs.writeFile(document, body);
-    out.saved = { document };
-    if (appendix !== null) {
-      out.saved.appendix = dataPath('output', `${base}-appendix.md`);
-      await fs.writeFile(out.saved.appendix, appendix);
-    }
+    out.saved = await saveOutput(dataPath('output'), `${values.type}-${localDate()}`, body, appendix);
   }
   return out;
 });

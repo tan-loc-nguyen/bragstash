@@ -1,4 +1,4 @@
-import { groupRecords } from './cluster.mjs';
+import { clusterRecords } from './cluster.mjs';
 
 const DAY = 86400000;
 const toMs = (d) => Date.parse(`${d}T00:00:00Z`);
@@ -17,12 +17,11 @@ export function scoreRecord(r, { from, to, diversity = 1 / 3 }) {
 
 const round = (n) => Math.round(n * 1000) / 1000;
 
-function scoreCluster(members, window) {
-  const diversity = Math.min(new Set(members.map((m) => m.source)).size / 3, 1);
-  const scored = members
-    .map((m) => ({ m, s: scoreRecord(m, { ...window, diversity }) }))
-    .sort((a, b) => b.s - a.s || (a.m.id < b.m.id ? -1 : 1));
-  return { ids: members.map((m) => m.id).sort(), top: scored[0].m.id, score: round(scored[0].s), members };
+const diversityOf = (members) => Math.min(new Set(members.map((m) => m.source)).size / 3, 1);
+
+// Local calendar date, YYYY-MM-DD. Used for default windows and saved filenames alike.
+export function localDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 // ISO 8601 week, e.g. 2026-W41.
@@ -60,9 +59,11 @@ export function selectForType(meta, records, opts) {
   const body = inWindow.filter((r) => r.kind !== 'praise');
   const pastReview = body.filter((r) => r.kind === 'past-review').map((r) => r.id);
 
-  let clusters = groupRecords(body).map((members) => {
-    const c = scoreCluster(members, window);
-    return { cluster_id: c.ids[0], ...c };
+  const bodyById = new Map(body.map((r) => [r.id, r]));
+  const score = (r, members) => scoreRecord(r, { ...window, diversity: diversityOf(members) });
+  let clusters = clusterRecords(body, score).map((c) => {
+    const members = c.ids.map((id) => bodyById.get(id));
+    return { ...c, score: round(score(bodyById.get(c.top), members)), members };
   });
   if (dimension) clusters = clusters.filter((c) => c.members.some((m) => m.dimensions.includes(dimension)));
   clusters.sort((a, b) => b.score - a.score || (a.cluster_id < b.cluster_id ? -1 : 1));

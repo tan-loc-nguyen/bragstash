@@ -50,12 +50,14 @@ export function groupRecords(records) {
   return [...groups.values()];
 }
 
-// rank(record) -> number; the highest-ranked member is `top`. Defaults to newest first.
+// rank(record, members) -> number: a score for one member of a cluster (members is the whole cluster,
+// so the score can use per-cluster values such as source diversity). `top` is the highest-scored member;
+// the default ranks newest first.
 const newestFirst = (r) => Date.parse(`${r.date}T00:00:00Z`) || 0;
 
 export function clusterRecords(records, rank = newestFirst) {
   return groupRecords(records).map((members) => {
-    const ordered = members.map((m) => ({ m, s: rank(m) })).sort((a, b) => b.s - a.s || (a.m.id < b.m.id ? -1 : 1));
+    const ordered = members.map((m) => ({ m, s: rank(m, members) })).sort((a, b) => b.s - a.s || (a.m.id < b.m.id ? -1 : 1));
     const ids = members.map((m) => m.id).sort();
     return { cluster_id: ids[0], ids, top: ordered[0].m.id };
   });

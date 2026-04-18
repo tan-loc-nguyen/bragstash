@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { runCli, UsageError } from './lib/cli.mjs';
 import { loadProfile, loadRubric, loadTemplate } from './lib/config.mjs';
 import { listRecords } from './lib/evidence-read.mjs';
-import { selectForType } from './lib/select-core.mjs';
+import { selectForType, localDate } from './lib/select-core.mjs';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -57,7 +57,7 @@ runCli(async () => {
 
   return selectForType(meta, await listRecords(), {
     from: args.from ?? profile.collect_from,
-    to: args.to ?? new Date().toISOString().slice(0, 10),
+    to: args.to ?? localDate(),
     level, dimension: args.dimension, concerns, limit, rubric,
   });
 });
