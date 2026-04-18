@@ -48,6 +48,26 @@ describe('scanText behaviour', () => {
     expect(redacted).not.toContain('correct-horse');
   });
 
+  it.each([
+    ['password = "correct horse battery staple"', 'correct horse battery staple'],
+    ['password=Ab;c12345XYZ', 'Ab;c12345XYZ'],
+    ['password: "pa,ss;word123"', 'pa,ss;word123'],
+    ["secret = 'single quoted phrase'", 'single quoted phrase'],
+    ['{"token":"abc def ghi jkl"}', 'abc def ghi jkl'],
+  ])('redacts the whole value of %s', async (text, value) => {
+    const { redacted } = await scanText(text);
+    expect(redacted).not.toContain(value);
+    for (const frag of value.split(/[\s;,']+/).filter((w) => w.length >= 4)) expect(redacted).not.toContain(frag);
+    expect(redacted).toContain('[REDACTED:credential-assignment]');
+  });
+
+  it('scans a 1 MB hyphen-dense string quickly', async () => {
+    const t0 = Date.now();
+    await scanText('a-'.repeat(512 * 1024));
+    await scanText('password-'.repeat(100 * 1024));
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
   it('is idempotent on redacted output', async () => {
     const first = await scanText('api_key = "n0rthw1nd-fake-k3y-value" and DB postgres://u:pw12345@h/db');
     const second = await scanText(first.redacted);

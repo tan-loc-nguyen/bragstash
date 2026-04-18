@@ -52,8 +52,32 @@ describe('guard Bash', () => {
   const bash = (command) => run({ tool_name: 'Bash', tool_input: { command } }).status;
   it.each(['git add .', 'git add -A', 'git add --all', 'git add data/', 'git add -f data/evidence/x.json', 'git stage .', 'git commit -am "x"', 'git commit -a -m x', 'cd repo && git add .'])(
     'denies %s', (c) => expect(bash(c)).toBe(2));
+  it.each([
+    'git -C . add .', 'git -c core.x=1 add -A', 'git add ./', 'git add data*', 'git add d*', 'git add a/..',
+    'bash -c "git add ."', "sh -c 'git add -A'", 'zsh -c "echo hi; git stage ."', 'echo x | git add .',
+    'git --git-dir=.git add .', 'git --work-tree . add .', 'git add ./data', 'git add :/', 'git add "d?ta"',
+  ])('denies bypass form %s', (c) => expect(bash(c)).toBe(2));
+  it.each(['git -C . add src/a.mjs', 'git -c core.x=1 add src/a.mjs', 'bash -c "git add src/a.mjs"', 'git add ./src/a.mjs'])(
+    'allows %s', (c) => expect(bash(c)).toBe(0));
   it.each(['git add src/a.mjs', 'git add src/data/x.mjs', 'git commit -m "add data docs"', 'git status', 'ls data'])(
     'allows %s', (c) => expect(bash(c)).toBe(0));
+});
+
+describe('guard MultiEdit and NotebookEdit', () => {
+  it('denies MultiEdit under evidence/', () => {
+    expect(run({ tool_name: 'MultiEdit', tool_input: { file_path: join(home, 'evidence', 'x.json'), edits: [{ new_string: 'a' }] } }).status).toBe(2);
+  });
+  it('denies a secret in any MultiEdit edit', () => {
+    const edits = [{ new_string: 'fine' }, { new_string: token() }];
+    expect(run({ tool_name: 'MultiEdit', tool_input: { file_path: join(home, 'inbox', 'b.json'), edits } }).status).toBe(2);
+  });
+  it('allows clean MultiEdit', () => {
+    expect(run({ tool_name: 'MultiEdit', tool_input: { file_path: join(home, 'inbox', 'b.json'), edits: [{ new_string: 'ok' }] } }).status).toBe(0);
+  });
+  it('denies a secret in NotebookEdit new_source and a notebook under evidence/', () => {
+    expect(run({ tool_name: 'NotebookEdit', tool_input: { notebook_path: join(home, 'inbox', 'n.ipynb'), new_source: token() } }).status).toBe(2);
+    expect(run({ tool_name: 'NotebookEdit', tool_input: { notebook_path: join(home, 'evidence', 'n.ipynb'), new_source: 'x' } }).status).toBe(2);
+  });
 });
 
 describe('guard robustness', () => {

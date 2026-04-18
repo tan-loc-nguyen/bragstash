@@ -52,4 +52,20 @@ describe('pre-commit hook', () => {
     expect(r.stderr + r.stdout).not.toContain(token);
     git('reset', '-q');
   });
+  it('still scans negative fixtures and clean rule files', async () => {
+    const token = 'gh' + 'p_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8';
+    for (const rel of ['test/fixtures/secrets/negative/x.txt', 'scripts/lib/secret-rules/entropy.mjs']) {
+      await put(rel, token + '\n');
+      git('add', rel);
+      expect(git('commit', '-m', 'leak').status).not.toBe(0);
+      git('reset', '-q');
+    }
+  });
+  it('warns about a skipped binary file', async () => {
+    await put('src/blob.bin', Buffer.from([1, 0, 2, 0]));
+    git('add', 'src/blob.bin');
+    const r = git('commit', '-m', 'bin');
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/skipped.*src\/blob\.bin/s);
+  });
 });

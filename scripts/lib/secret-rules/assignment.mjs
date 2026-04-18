@@ -1,9 +1,10 @@
-// password / secret / token / api_key assignments. Only the value (group 1) is redacted.
-// Values that are already a redaction token are skipped so scanning is idempotent.
+// password / secret / token / api_key assignments. Only the value is redacted: a quoted value runs
+// to its closing quote, an unquoted one to whitespace. Anchored on the keyword (no leading
+// [\w.-]* prefix, which was quadratic). Values already redacted are skipped so scanning is idempotent.
 export default [
   {
     id: 'credential-assignment',
-    regex: /\b[\w.-]*(?:password|passwd|secret|token|api[_-]?key)[\w.-]*["']?\s*[:=]\s*["']?(?!\[REDACTED:)([^\s"',;]{6,})/gi,
-    group: 1,
+    regex: /(?:password|passwd|secret|token|api[_-]?key)["']?[ \t]*[:=][ \t]*(?:"(?!\[REDACTED:)([^"\n]{6,})"|'(?!\[REDACTED:)([^'\n]{6,})'|(?!\[REDACTED:)([^\s"']\S{5,}))/gi,
+    groups: [1, 2, 3],
   },
 ];

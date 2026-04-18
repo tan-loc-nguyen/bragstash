@@ -14,6 +14,7 @@ Owned by Phase 0. Changes go through the orchestrator.
   - `scripts/lib/schedulers/*.mjs`
   - `scripts/lib/notify.mjs`
   - `scripts/doctor.mjs`, which only spawns `node scripts/*.mjs` and `git`
+  - `.githooks/pre-commit`, which spawns only `git` with fixed arguments
 - **`playwright` is imported only in `scripts/pdf.mjs`.**
 - Every user-data path comes from `scripts/lib/paths.mjs` `dataRoot()`, which honours `BRAGSTASH_HOME` and defaults to `<repo>/data`. Scripts never use `process.cwd()` to find the repo.
 - `data/evidence/**` is written only by `scripts/ingest.mjs`. Every JSON write uses `writeJsonAtomic`.

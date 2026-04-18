@@ -6,8 +6,20 @@ import { scanText } from '../scripts/lib/secrets.mjs';
 
 const git = (args, opts = {}) => execFileSync('git', args, { maxBuffer: 256 * 1024 * 1024, ...opts });
 const MAX_SCAN_BYTES = 5 * 1024 * 1024;
-// The scanner's own rules, fixtures and tests contain secret-shaped strings on purpose.
-const SELF_TEST = /^(?:scripts\/guard\.mjs|scripts\/lib\/secret-rules\/|test\/(?:secrets|guard)\/|test\/fixtures\/secrets\/)/;
+// Files that must contain secret-shaped text to do their job. Everything else is scanned.
+const EXEMPT = new Set([
+  'scripts/lib/secret-rules/connection-string.mjs',
+  'test/fixtures/secrets/positive/connection-string.txt',
+  'test/fixtures/secrets/positive/credential-assignment.txt',
+  'test/fixtures/secrets/positive/github-fine-grained-pat.txt',
+  'test/fixtures/secrets/positive/github.txt',
+  'test/fixtures/secrets/positive/google-api-key.txt',
+  'test/fixtures/secrets/positive/high-entropy.txt',
+  'test/fixtures/secrets/positive/private-key.txt',
+  'test/guard/guard.test.mjs',
+  'test/guard/pre-commit.test.mjs',
+  'test/secrets/scan.test.mjs',
+]);
 
 const staged = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'])
   .toString('utf8').split('\0').filter(Boolean);
@@ -22,9 +34,12 @@ if (dataFiles.length) {
 
 const leaks = [];
 for (const path of staged) {
-  if (SELF_TEST.test(path)) continue;
+  if (EXEMPT.has(path)) continue;
   const buf = git(['show', `:${path}`]);
-  if (buf.length > MAX_SCAN_BYTES || buf.includes(0)) continue; // binary or huge: skip
+  if (buf.length > MAX_SCAN_BYTES || buf.includes(0)) {
+    console.error(`pre-commit: warning: skipped secret scan of ${path} (binary or over 5 MB)`);
+    continue;
+  }
   const { findings, unredactable } = await scanText(buf.toString('utf8'));
   if (findings.length || unredactable) {
     leaks.push(`${path} (${[...new Set(findings.map((f) => f.rule))].join(', ') || 'unmappable match'})`);

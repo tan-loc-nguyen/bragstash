@@ -20,10 +20,12 @@ async function presetFindings(text) {
 function extraFindings(text) {
   const out = [];
   for (const r of extraRules) {
-    const re = new RegExp(r.regex.source, r.regex.flags.replace('d', '') + (r.group ? 'd' : ''));
+    const re = new RegExp(r.regex.source, r.regex.flags.replace('d', '') + (r.groups ? 'd' : ''));
     for (const m of text.matchAll(re)) {
       if (r.accept && !r.accept(m[0])) continue;
-      const [start, end] = r.group ? m.indices[r.group] : [m.index, m.index + m[0].length];
+      const g = r.groups?.find((i) => m.indices[i]);
+      if (r.groups && g === undefined) continue;
+      const [start, end] = r.groups ? m.indices[g] : [m.index, m.index + m[0].length];
       out.push({ rule: r.id, start, end });
     }
   }
