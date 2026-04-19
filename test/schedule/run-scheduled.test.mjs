@@ -225,6 +225,55 @@ describe('run-scheduled', () => {
   });
 });
 
+describe('runner robustness (round 2)', () => {
+  const lockFree = async () => { await (await acquire()).release(); };
+
+  it('runs.end throwing: lock released, notified once, status failed', async () => {
+    const real = await import('../../scripts/lib/runs-log.mjs');
+    const d = deps({ runs: { end: vi.fn(async () => { throw new Error('disk full'); }) } });
+    const res = await runScheduled(d);
+    expect(res.status).toBe('failed');
+    expect(res.per_source.runner.error).toMatch(/disk full/);
+    expect(d.notify).toHaveBeenCalledTimes(1);
+    await lockFree();
+    expect(real).toBeTruthy();
+  });
+
+  it('notify throwing after a successful end: lock free, no crash, failure still logged', async () => {
+    const d = deps({
+      notify: vi.fn(async () => { throw new Error('toast broke'); }),
+      spawnClaude: vi.fn(async () => ({ code: 0, stdout: stream({ driveStatus: 'failed' }), timedOut: false })),
+    });
+    const res = await runScheduled(d);
+    expect(res.status).toBe('failed');
+    expect(res.per_source.gdrive.status).toBe('failed');
+    await lockFree();
+    const [run] = await list(1);
+    expect(run.finished).toBeTruthy();
+    expect(run.per_source.runner.error).toMatch(/toast broke/);
+  });
+
+  it('a malformed mapped_servers entry is a clear runner failure', async () => {
+    await writeState('headless.json', { ...headless, mapped_servers: ['github'] });
+    const d = deps();
+    const res = await runScheduled(d);
+    expect(res.status).toBe('failed');
+    expect(res.per_source.runner.error).toBe('headless.json mapped_servers must be [{source, server}] — re-run /bragstash:setup');
+    expect(d.spawnClaude).not.toHaveBeenCalled();
+    expect(res.per_source.undefined).toBeUndefined();
+    await lockFree();
+  });
+
+  it('logSkipped throwing is caught: notified, status failed', async () => {
+    const held = await acquire();
+    const d = deps({ runs: { logSkipped: vi.fn(async () => { throw new Error('log gone'); }) } });
+    const res = await runScheduled(d);
+    expect(res.status).toBe('failed');
+    expect(d.notify).toHaveBeenCalledTimes(1);
+    await held.release();
+  });
+});
+
 describe('jobEnv', () => {
   const h = { node_path: 'C:\\Program Files\\nodejs\\node.exe', claude_path: 'C:\\Users\\Me\\bin\\claude.exe' };
   it('windows: prepends to the inherited Path, keeps its key name, no duplicate, no posix dirs', () => {

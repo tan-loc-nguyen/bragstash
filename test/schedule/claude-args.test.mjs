@@ -5,7 +5,7 @@ import { buildClaudeArgs, inboxRule } from '../../scripts/lib/claude-args.mjs';
 const headless = {
   claude_path: '/usr/local/bin/claude', node_path: '/usr/local/bin/node',
   allowed_tools: ['mcp__github__list_pull_requests'], disallowed_tools: ['mcp__leetcode'],
-  mapped_servers: ['github'], cadence: 'daily',
+  mapped_servers: [{ source: 'github', server: 'github-mcp' }], cadence: 'daily',
 };
 const repo = '/Users/First Last/bragstash';
 const after = (args, flag) => {

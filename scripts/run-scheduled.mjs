@@ -63,6 +63,9 @@ const messageOf = (err) => (err && err.message ? err.message : String(err));
 
 async function execute(d, run_id, state) {
   const headless = await readState('headless.json');
+  if (!Array.isArray(headless.mapped_servers ?? []) || (headless.mapped_servers ?? []).some((m) => typeof m?.source !== 'string' || typeof m?.server !== 'string')) {
+    throw new Error('headless.json mapped_servers must be [{source, server}] — re-run /bragstash:setup');
+  }
   const repo = repoRoot();
   const now = d.now();
   // Read after begin: only the lock holder may decide whether the slot is handled.
@@ -72,18 +75,18 @@ async function execute(d, run_id, state) {
   const cfg = { cadence: schedule.cadence, at };
   const { slot, late } = classifyStart(now, cfg);
   if (schedule.last_slot_handled === slot.toISOString()) {
+    await d.runs.discard(run_id);
     state.ended = true;
-    await runsLog.discard(run_id);
     return { run_id: null, status: 'already-handled', per_source: {} };
   }
   await d.writeJson(dataPath('state', 'schedule.json'), { ...schedule, last_slot_handled: slot.toISOString() });
 
   if (late) {
     const action = (schedule.on_missed ?? 'notify') === 'catch-up' ? 'caught-up' : 'notified';
-    await runsLog.markMissed(run_id, { scheduled_for: slot.toISOString(), action });
+    await d.runs.markMissed(run_id, { scheduled_for: slot.toISOString(), action });
     if (action === 'notified') {
+      await d.runs.end(run_id, { now });
       state.ended = true;
-      await runsLog.end(run_id, { now });
       await d.notify('bragstash', `bragstash missed the ${at} collection; run /bragstash:collect when convenient`);
       return { run_id, status: 'missed', per_source: {} };
     }
@@ -129,10 +132,11 @@ async function execute(d, run_id, state) {
   const outside = changedOutside(before, await d.snapshot(dataRoot()), ALLOWED_PREFIXES);
   if (outside.length) failures.guard = { status: 'failed', error: `changed outside inbox/state/evidence: ${outside.slice(0, 10).join(', ')}` };
 
-  for (const [name, fields] of Object.entries(failures)) await runsLog.source(run_id, name, fields);
+  for (const [name, fields] of Object.entries(failures)) await d.runs.source(run_id, name, fields);
+  const run = await d.runs.end(run_id, { now: d.now() });
   state.ended = true;
-  const run = await runsLog.end(run_id, { now: d.now() });
   const failed = Object.entries(run.per_source).filter(([, s]) => s.status === 'failed');
+  state.partial = run.per_source;
   if (failed.length) {
     await d.notify('bragstash collection failed', failed.map(([n, s]) => `${n}: ${s.error ?? 'failed'}`).join('; '));
   }
@@ -141,29 +145,35 @@ async function execute(d, run_id, state) {
 
 // A scheduled job exists, so nobody is watching: any failure of the runner itself is recorded
 // (pseudo-source `runner`), notified, and the lock freed, even when the log itself is what broke.
-async function recordRunnerFailure(d, run_id, err) {
+async function recordRunnerFailure(d, run_id, err, { ended = false } = {}) {
   const message = messageOf(err);
   try {
-    await runsLog.source(run_id, 'runner', { status: 'failed', error: message });
-    await runsLog.end(run_id, { now: d.now() });
+    await d.runs.source(run_id, 'runner', { status: 'failed', error: message });
+    if (!ended) await d.runs.end(run_id, { now: d.now() });
   } catch { /* the log may be what broke */ }
   await releaseLock({ runId: run_id }).catch(() => {});
-  await d.notify('bragstash collection failed', `runner: ${message}`);
+  await Promise.resolve(d.notify('bragstash collection failed', `runner: ${message}`)).catch((e) => process.stderr.write(`bragstash: notify failed: ${messageOf(e)}\n`));
   return message;
 }
 
 // deps: now, spawnClaude, spawnValidate, notify, snapshot, writeJson, env, platform. Injected by tests; never run a real claude from them.
 export async function runScheduled(deps = {}) {
-  const d = { now: () => new Date(), spawnClaude, spawnValidate, notify: defaultNotify, snapshot, writeJson: writeJsonAtomic, env: process.env, platform: process.platform, ...deps };
+  const d = { now: () => new Date(), spawnClaude, spawnValidate, notify: defaultNotify, snapshot, writeJson: writeJsonAtomic, env: process.env, platform: process.platform, ...deps, runs: { ...runsLog, ...deps.runs } };
+  const failed = (message) => ({ run_id: null, status: 'failed', per_source: { runner: { status: 'failed', error: message } } });
   let run_id;
   try {
-    ({ run_id } = await runsLog.begin('scheduled', { now: d.now() }));
+    ({ run_id } = await d.runs.begin('scheduled', { now: d.now() }));
   } catch (err) {
     if (err instanceof LockedError) {
-      await runsLog.logSkipped('locked', { now: d.now() });
-      return { run_id: null, status: 'skipped', per_source: {} };
+      try {
+        await d.runs.logSkipped('locked', { now: d.now() });
+        return { run_id: null, status: 'skipped', per_source: {} };
+      } catch (logErr) {
+        await Promise.resolve(d.notify('bragstash collection failed', `runner: ${messageOf(logErr)}`)).catch(() => {});
+        return failed(messageOf(logErr));
+      }
     }
-    await d.notify('bragstash collection failed', `runner: ${messageOf(err)}`);
+    await Promise.resolve(d.notify('bragstash collection failed', `runner: ${messageOf(err)}`)).catch(() => {});
     throw err;
   }
 
@@ -171,10 +181,12 @@ export async function runScheduled(deps = {}) {
   try {
     return await execute(d, run_id, state);
   } catch (err) {
-    if (state.ended) throw err;
-    const message = await recordRunnerFailure(d, run_id, err);
+    // After a successful end the lock is already free; the failure (e.g. notify) is still logged.
+    const message = await recordRunnerFailure(d, run_id, err, { ended: state.ended });
     if (err instanceof NotSetUpError) throw err;
-    return { run_id, status: 'failed', per_source: { runner: { status: 'failed', error: message } } };
+    return { run_id, status: 'failed', per_source: { ...state.partial, runner: { status: 'failed', error: message } } };
+  } finally {
+    await releaseLock({ runId: run_id }).catch(() => {}); // on every path
   }
 }
 
