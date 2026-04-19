@@ -1,0 +1,36 @@
+{
+  "employer": "northwind",
+  "impact": "Third-party spend fell from $90/day to $0 (~$33K/yr run rate). Team result; I built the cache layer.",
+  "related_keys": [],
+  "participants": [
+    "Dana Whitfield",
+    "Ravi Menon"
+  ],
+  "dimensions": [
+    "technical-execution",
+    "customer-and-business-impact"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "technical-execution",
+      "customer-and-business-impact"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-08-11T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__github",
+  "id": "github:northwind/pricing-api#377",
+  "source": "github",
+  "scope": "northwind/pricing-api",
+  "kind": "pr-authored",
+  "role": "author",
+  "date": "2025-08-11",
+  "title": "Serve currency rates from a daily cached feed",
+  "url": "https://github.com/northwind/pricing-api/pull/377",
+  "summary": "Built the cache layer and daily refresh job that replaced live calls to a paid exchange-rate API."
+}

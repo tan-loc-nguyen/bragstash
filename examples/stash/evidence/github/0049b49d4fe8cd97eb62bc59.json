@@ -1,0 +1,40 @@
+{
+  "employer": "northwind",
+  "impact": "Quote totals shown at checkout and on receipts no longer disagree; about 6 pricing paths across 3 surfaces became one contract.",
+  "related_keys": [
+    "PRICE-88"
+  ],
+  "participants": [
+    "Dana Whitfield",
+    "Ravi Menon",
+    "Tomas Berg",
+    "Lena Park"
+  ],
+  "dimensions": [
+    "technical-execution",
+    "customer-and-business-impact"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "technical-execution",
+      "customer-and-business-impact"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-10-06T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__github",
+  "id": "github:northwind/pricing-api#412",
+  "source": "github",
+  "scope": "northwind/pricing-api",
+  "kind": "pr-authored",
+  "role": "author",
+  "date": "2025-10-06",
+  "title": "Move price quotes behind one quote contract",
+  "url": "https://github.com/northwind/pricing-api/pull/412",
+  "summary": "Built the quote contract that checkout, receipts and the mobile app all call, replacing separate price calculations in each surface."
+}

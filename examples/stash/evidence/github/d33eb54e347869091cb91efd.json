@@ -1,0 +1,39 @@
+{
+  "employer": "northwind",
+  "impact": "p95 quote latency went from 760 ms to 590 ms (~22% faster, controlled benchmark).",
+  "related_keys": [
+    "PRICE-95"
+  ],
+  "participants": [
+    "Ravi Menon",
+    "Dana Whitfield",
+    "Tomas Berg"
+  ],
+  "dimensions": [
+    "technical-execution",
+    "reliability-and-operations"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "technical-execution",
+      "reliability-and-operations"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-10-22T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__github",
+  "id": "github:northwind/pricing-api#431",
+  "source": "github",
+  "scope": "northwind/pricing-api",
+  "kind": "pr-authored",
+  "role": "author",
+  "date": "2025-10-22",
+  "title": "Add quote latency alert and bounded retries",
+  "url": "https://github.com/northwind/pricing-api/pull/431",
+  "summary": "Added a p95 latency alert and bounded retries with backoff to the quote service after two slow-quote incidents."
+}

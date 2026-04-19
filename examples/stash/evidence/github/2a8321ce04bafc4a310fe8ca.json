@@ -1,0 +1,34 @@
+{
+  "employer": "northwind",
+  "impact": "",
+  "related_keys": [],
+  "participants": [
+    "Priya Raman",
+    "Sam Ortiz"
+  ],
+  "dimensions": [
+    "code-review-and-mentoring"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "code-review-and-mentoring"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-08-25T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__github",
+  "id": "github:northwind/web-app#2188",
+  "source": "github",
+  "scope": "northwind/web-app",
+  "kind": "pr-reviewed",
+  "role": "reviewer",
+  "date": "2025-08-25",
+  "title": "Review: new address form validation",
+  "url": "https://github.com/northwind/web-app/pull/2188",
+  "summary": "Reviewed a junior teammate's validation change and walked them through why server-side checks must stay authoritative."
+}

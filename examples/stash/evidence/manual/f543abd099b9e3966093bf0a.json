@@ -1,0 +1,35 @@
+{
+  "employer": "northwind",
+  "impact": "The new hire ran their first on-call shift alone without escalating.",
+  "related_keys": [],
+  "participants": [
+    "Mia Chen"
+  ],
+  "dimensions": [
+    "code-review-and-mentoring",
+    "reliability-and-operations"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "code-review-and-mentoring",
+      "reliability-and-operations"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-09-30T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "manual",
+  "id": "manual:2025-09-30-first-oncall-mentoring",
+  "source": "manual",
+  "scope": "manual",
+  "kind": "manual",
+  "role": "author",
+  "date": "2025-09-30",
+  "title": "Mentored a new hire through their first on-call rotation",
+  "url": "",
+  "summary": "Paired with a new hire before and during their first on-call week, using the failover runbook as the training material."
+}

@@ -1,0 +1,36 @@
+{
+  "employer": "northwind",
+  "impact": "Checkout abandonment after a payment error dropped from 41% to 33%.",
+  "related_keys": [],
+  "participants": [
+    "Mia Chen",
+    "Lena Park"
+  ],
+  "dimensions": [
+    "cross-team-collaboration",
+    "customer-and-business-impact"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "cross-team-collaboration",
+      "customer-and-business-impact"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-07-22T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__figma",
+  "id": "figma:K8dX2/checkout-error-states",
+  "source": "figma",
+  "scope": "K8dX2",
+  "kind": "design",
+  "role": "contributor",
+  "date": "2025-07-22",
+  "title": "Checkout error states",
+  "url": "https://www.figma.com/file/K8dX2/checkout-error-states",
+  "summary": "Worked with design on the checkout error states: proposed one plain-language message per failure and a clear retry action."
+}

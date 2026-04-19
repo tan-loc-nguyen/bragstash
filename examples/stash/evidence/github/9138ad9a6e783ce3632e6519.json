@@ -1,0 +1,33 @@
+{
+  "employer": "northwind",
+  "impact": "Rounding defect stopped before release; the author adopted per-invoice rounding.",
+  "related_keys": [],
+  "participants": [
+    "Ravi Menon"
+  ],
+  "dimensions": [
+    "code-review-and-mentoring"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "code-review-and-mentoring"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-09-15T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__github",
+  "id": "github:northwind/pricing-api#390",
+  "source": "github",
+  "scope": "northwind/pricing-api",
+  "kind": "pr-reviewed",
+  "role": "reviewer",
+  "date": "2025-09-15",
+  "title": "Review: tax rounding in quote totals",
+  "url": "https://github.com/northwind/pricing-api/pull/390",
+  "summary": "Caught that the change rounded tax per line instead of per invoice, which would have shifted totals by a cent on multi-item orders."
+}

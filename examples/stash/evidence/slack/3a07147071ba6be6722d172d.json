@@ -1,0 +1,38 @@
+{
+  "employer": "northwind",
+  "impact": "",
+  "related_keys": [],
+  "participants": [
+    "Aiko Tanaka"
+  ],
+  "dimensions": [
+    "customer-and-business-impact"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "customer-and-business-impact"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-09-17T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__slack",
+  "id": "slack:C04SUPPORT/1758100000",
+  "source": "slack",
+  "scope": "C04SUPPORT",
+  "kind": "praise",
+  "role": "recipient",
+  "date": "2025-09-17",
+  "title": "Praise from Aiko Tanaka in support",
+  "url": "https://northwind.slack.com/archives/C04SUPPORT/p1758100000",
+  "summary": "Support lead thanked the engineer for the double-charge fix.",
+  "praise": {
+    "from": "Aiko Tanaka",
+    "from_role": "Support Lead",
+    "quote": "Double-charge tickets basically stopped. Thank you for chasing this down properly."
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "employer": "northwind",
+  "impact": "Target missed; follow-up planned for caching tax lookups.",
+  "related_keys": [],
+  "participants": [
+    "Dana Whitfield"
+  ],
+  "dimensions": [
+    "reliability-and-operations"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "reliability-and-operations"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-11-10T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__atlassian",
+  "id": "jira:PRICE-95",
+  "source": "jira",
+  "scope": "PRICE",
+  "kind": "issue",
+  "role": "contributor",
+  "date": "2025-11-10",
+  "title": "PRICE-95 Quote latency target of 500 ms p95",
+  "url": "https://northwind.atlassian.net/browse/PRICE-95",
+  "summary": "Latency target of 500 ms p95 for quotes was set at the start of the quarter; the ticket was closed with the target not met at 590 ms."
+}

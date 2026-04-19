@@ -1,0 +1,33 @@
+{
+  "employer": "northwind",
+  "impact": "The next incident was handled by the on-call engineer from the runbook without escalation.",
+  "related_keys": [],
+  "participants": [
+    "Ravi Menon"
+  ],
+  "dimensions": [
+    "reliability-and-operations"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "reliability-and-operations"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-08-14T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__atlassian",
+  "id": "confluence:OPS/quote-failover-runbook",
+  "source": "confluence",
+  "scope": "OPS",
+  "kind": "doc",
+  "role": "author",
+  "date": "2025-08-14",
+  "title": "Runbook: quote service failover",
+  "url": "https://northwind.atlassian.net/wiki/spaces/OPS/pages/2002",
+  "summary": "Wrote the failover runbook for the quote service, including how to tell a slow dependency from a real outage."
+}

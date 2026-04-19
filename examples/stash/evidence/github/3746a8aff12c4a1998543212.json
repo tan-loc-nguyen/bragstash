@@ -1,0 +1,33 @@
+{
+  "employer": "northwind",
+  "impact": "",
+  "related_keys": [],
+  "participants": [
+    "Lena Park"
+  ],
+  "dimensions": [
+    "technical-execution"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "technical-execution"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-10-14T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__github",
+  "id": "github:northwind/web-app#2255",
+  "source": "github",
+  "scope": "northwind/web-app",
+  "kind": "pr-authored",
+  "role": "author",
+  "date": "2025-10-14",
+  "title": "Tidy checkout form focus order",
+  "url": "https://github.com/northwind/web-app/pull/2255",
+  "summary": "Fixed the keyboard focus order in the checkout form."
+}

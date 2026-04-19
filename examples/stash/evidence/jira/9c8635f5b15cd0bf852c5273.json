@@ -1,0 +1,34 @@
+{
+  "employer": "northwind",
+  "impact": "Refund disputes caused by mismatched totals were the stated driver; the ticket closed when the contract shipped.",
+  "related_keys": [],
+  "participants": [
+    "Dana Whitfield",
+    "Ravi Menon"
+  ],
+  "dimensions": [
+    "technical-decision-making"
+  ],
+  "dimension_origin": {
+    "rule": [
+      "technical-decision-making"
+    ],
+    "ai": [],
+    "manual": []
+  },
+  "redactions": 0,
+  "locked": [],
+  "updated_at": "2025-09-20T09:00:00Z",
+  "collected_at": "2025-11-30T08:00:00Z",
+  "agent": "claude-code",
+  "connector": "mcp__atlassian",
+  "id": "jira:PRICE-88",
+  "source": "jira",
+  "scope": "PRICE",
+  "kind": "issue",
+  "role": "author",
+  "date": "2025-09-20",
+  "title": "PRICE-88 Single quote contract for all surfaces",
+  "url": "https://northwind.atlassian.net/browse/PRICE-88",
+  "summary": "Wrote the ticket and acceptance criteria for the single quote contract after support traced refund disputes to mismatched totals."
+}
