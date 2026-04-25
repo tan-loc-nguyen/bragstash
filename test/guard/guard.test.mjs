@@ -57,8 +57,23 @@ describe('guard Bash', () => {
     'bash -c "git add ."', "sh -c 'git add -A'", 'zsh -c "echo hi; git stage ."', 'echo x | git add .',
     'git --git-dir=.git add .', 'git --work-tree . add .', 'git add ./data', 'git add :/', 'git add "d?ta"',
   ])('denies bypass form %s', (c) => expect(bash(c)).toBe(2));
-  it.each(['git -C . add src/a.mjs', 'git -c core.x=1 add src/a.mjs', 'bash -c "git add src/a.mjs"', 'git add ./src/a.mjs'])(
+  it.each(['git -c core.x=1 add src/a.mjs', 'bash -c "git add src/a.mjs"', 'git add ./src/a.mjs'])(
     'allows %s', (c) => expect(bash(c)).toBe(0));
+  it.each([
+    '/usr/bin/git add .', 'git add $(pwd)', 'git add $PWD', 'git add "$d"', 'git add ~/x', 'git -C data add x',
+    'cd data && git add x', 'git add DATA/x', 'git add ../bragstash/data', "git add 'da'ta", 'git add --pathspec-from-file=l',
+    'git ls-files | xargs git add', 'git add -u', 'git add `pwd`', 'git.exe add -A', 'git --git-dir=x add y', 'git commit --include a',
+    'pushd data; git add x', 'git add /abs/path', 'find . -exec git add {} \\;',
+  ])('denies allow-list violation %s', (c) => expect(bash(c)).toBe(2));
+  it.each(['git add test/x.test.mjs docs/y.md', 'git commit -m "msg"', 'git -c core.x=1 add src/a.mjs', '/usr/bin/git add src/a.mjs', 'git add -f src/a.mjs'])(
+    'allows %s', (c) => expect(bash(c)).toBe(0));
+  it.each(['echo x > data/evidence/y', 'cp a data/evidence/', 'echo x > DATA/Evidence/y', 'tee data\\evidence\\y'])(
+    'denies shell reference to evidence: %s', (c) => expect(bash(c)).toBe(2));
+  it('denies an absolute evidence path under the data root', () => expect(bash(`echo x > ${join(home, 'evidence', 'y')}`)).toBe(2));
+  it('allows the ingest command', () => {
+    expect(bash('node scripts/ingest.mjs data/inbox/b.json')).toBe(0);
+    expect(bash('/usr/local/bin/node /repo/scripts/ingest.mjs /tmp/h/inbox/b.json')).toBe(0);
+  });
   it.each(['git add src/a.mjs', 'git add src/data/x.mjs', 'git commit -m "add data docs"', 'git status', 'ls data'])(
     'allows %s', (c) => expect(bash(c)).toBe(0));
 });

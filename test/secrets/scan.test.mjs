@@ -54,6 +54,9 @@ describe('scanText behaviour', () => {
     ['password: "pa,ss;word123"', 'pa,ss;word123'],
     ["secret = 'single quoted phrase'", 'single quoted phrase'],
     ['{"token":"abc def ghi jkl"}', 'abc def ghi jkl'],
+    ["secret: 'it\\'s a long phrase'", "it\\'s a long phrase"],
+    ['password: "abc\\"def ghi jkl"', 'abc\\"def ghi jkl'],
+    ['password = `back tick words`', 'back tick words'],
   ])('redacts the whole value of %s', async (text, value) => {
     const { redacted } = await scanText(text);
     expect(redacted).not.toContain(value);
@@ -66,6 +69,14 @@ describe('scanText behaviour', () => {
     await scanText('a-'.repeat(512 * 1024));
     await scanText('password-'.repeat(100 * 1024));
     expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  it('does not match its own redaction token', async () => {
+    const line = 'Redaction token: `[REDACTED:<rule-id>]`';
+    expect((await scanText(line)).findings).toEqual([]);
+    for (const t of ['token = "[REDACTED:x]"', "secret: '[REDACTED:x]'", 'password = `[REDACTED:x]`', 'api_key=[REDACTED:x]']) {
+      expect((await scanText(t)).findings).toEqual([]);
+    }
   });
 
   it('is idempotent on redacted output', async () => {
