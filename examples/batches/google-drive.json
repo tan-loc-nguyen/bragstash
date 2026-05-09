@@ -1,0 +1,53 @@
+{
+  "op": "records",
+  "source": "google-drive",
+  "scope": "Pricing shared drive",
+  "connector": "mcp__google_drive",
+  "agent": "claude-code",
+  "complete": true,
+  "window": {
+    "from": "2025-10-01T00:00:00Z",
+    "to": "2025-11-30T00:00:00Z"
+  },
+  "records": [
+    {
+      "source": "google-drive",
+      "scope": "Pricing shared drive",
+      "employer": "northwind",
+      "dimensions": [],
+      "collected_at": "2025-11-30T08:00:00Z",
+      "agent": "claude-code",
+      "connector": "mcp__google_drive",
+      "id": "google-drive:pricing-launch-plan",
+      "kind": "doc",
+      "role": "contributor",
+      "title": "Pricing contract rollout plan",
+      "url": "https://docs.google.com/document/d/pricing-launch-plan",
+      "date": "2025-10-11",
+      "updated_at": "2025-10-20T13:15:00Z",
+      "summary": "Added the rollout order and the rollback step to the shared plan after reviewing it with the checkout team.",
+      "related_keys": [
+        "PRICE-118"
+      ],
+      "content_hash": "sha-f1"
+    },
+    {
+      "source": "google-drive",
+      "scope": "Pricing shared drive",
+      "employer": "northwind",
+      "dimensions": [],
+      "collected_at": "2025-11-30T08:00:00Z",
+      "agent": "claude-code",
+      "connector": "mcp__google_drive",
+      "id": "google-drive:pricing-launch-plan#comment-3",
+      "kind": "doc-comment",
+      "role": "reviewer",
+      "title": "Comment on the rollout plan",
+      "url": "https://docs.google.com/document/d/pricing-launch-plan",
+      "date": "2025-10-12",
+      "updated_at": "2025-10-12T09:30:00Z",
+      "summary": "Flagged that the plan had no rollback step; the author added one.",
+      "content_hash": "sha-f2"
+    }
+  ]
+}

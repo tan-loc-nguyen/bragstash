@@ -1,0 +1,55 @@
+{
+  "op": "records",
+  "source": "github",
+  "scope": "northwind/pricing-api",
+  "connector": "mcp__github",
+  "agent": "claude-code",
+  "complete": true,
+  "window": {
+    "from": "2025-10-01T00:00:00Z",
+    "to": "2025-11-30T00:00:00Z"
+  },
+  "records": [
+    {
+      "source": "github",
+      "scope": "northwind/pricing-api",
+      "employer": "northwind",
+      "dimensions": [],
+      "collected_at": "2025-11-30T08:00:00Z",
+      "agent": "claude-code",
+      "connector": "mcp__github",
+      "id": "github:northwind/pricing-api#42",
+      "kind": "pr-authored",
+      "role": "author",
+      "title": "Move discount rules into one pricing contract",
+      "url": "https://github.com/northwind/pricing-api/pull/42",
+      "date": "2025-10-08",
+      "updated_at": "2025-10-12T14:30:00+07:00",
+      "summary": "Replaced three copies of the discount logic with one contract that checkout and the invoice service both call.",
+      "impact": "Price mismatches between cart and invoice stopped appearing in support tickets.",
+      "related_keys": [
+        "PRICE-118"
+      ],
+      "content_hash": "sha-a1"
+    },
+    {
+      "source": "github",
+      "scope": "northwind/pricing-api",
+      "employer": "northwind",
+      "dimensions": [],
+      "collected_at": "2025-11-30T08:00:00Z",
+      "agent": "claude-code",
+      "connector": "mcp__github",
+      "id": "github:northwind/pricing-api#57",
+      "kind": "pr-reviewed",
+      "role": "reviewer",
+      "title": "Cache currency rates per request",
+      "url": "https://github.com/northwind/pricing-api/pull/57",
+      "date": "2025-10-21",
+      "updated_at": "2025-10-22T09:00:00Z",
+      "summary": "Reviewed the caching change and asked for an explicit expiry, which the author added before merge.",
+      "related_keys": [],
+      "content_hash": "sha-a2"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "op": "records",
+  "source": "figma",
+  "scope": "K8dX2",
+  "connector": "mcp__figma",
+  "agent": "claude-code",
+  "complete": true,
+  "window": {
+    "from": "2025-10-01T00:00:00Z",
+    "to": "2025-11-30T00:00:00Z"
+  },
+  "records": [
+    {
+      "source": "figma",
+      "scope": "K8dX2",
+      "employer": "northwind",
+      "dimensions": [],
+      "collected_at": "2025-11-30T08:00:00Z",
+      "agent": "claude-code",
+      "connector": "mcp__figma",
+      "id": "figma:K8dX2/discount-badge",
+      "kind": "design",
+      "role": "contributor",
+      "title": "Discount badge states",
+      "url": "https://www.figma.com/file/K8dX2/discount-badge",
+      "date": "2025-10-14",
+      "updated_at": "2025-10-16T10:10:00Z",
+      "summary": "Reviewed the discount badge states with design and settled on one label format for all bundle prices.",
+      "participants": [
+        "Mia Chen"
+      ],
+      "content_hash": "sha-g1"
+    }
+  ]
+}

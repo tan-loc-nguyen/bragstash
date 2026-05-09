@@ -1,0 +1,36 @@
+{
+  "op": "records",
+  "source": "linear",
+  "scope": "PLAT",
+  "connector": "mcp__linear",
+  "agent": "claude-code",
+  "complete": true,
+  "window": {
+    "from": "2025-10-01T00:00:00Z",
+    "to": "2025-11-30T00:00:00Z"
+  },
+  "records": [
+    {
+      "source": "linear",
+      "scope": "PLAT",
+      "employer": "northwind",
+      "dimensions": [],
+      "collected_at": "2025-11-30T08:00:00Z",
+      "agent": "claude-code",
+      "connector": "mcp__linear",
+      "id": "linear:PLAT-204",
+      "kind": "issue",
+      "role": "author",
+      "title": "Retire the legacy tax lookup service",
+      "url": "https://linear.app/northwind/issue/PLAT-204",
+      "date": "2025-10-03",
+      "updated_at": "2025-11-02T12:00:00Z",
+      "summary": "Wrote up the migration plan and moved the remaining callers to the new tax lookup.",
+      "impact": "One fewer service to run and patch.",
+      "related_keys": [
+        "PLAT-198"
+      ],
+      "content_hash": "sha-d1"
+    }
+  ]
+}
