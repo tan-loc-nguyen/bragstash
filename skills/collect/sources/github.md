@@ -2,6 +2,8 @@
 
 Source name in `profile.yml`: usually `github`. Scopes are `owner/repo`. The connector may be GitHub's official MCP server or any server that exposes pull request, issue and search capabilities. Find the tools by listing the connector's tools and looking for the capabilities below; do not assume a tool name.
 
+Query syntax is a starting point; verify against your connector's tool descriptions.
+
 ## Find my activity
 
 Use **search**, not list. The list-pull-requests capability has no date filter, so it cannot answer "what changed since the cursor". Search queries take `updated:>=<since>`, where `<since>` is the value `cursor.mjs since` printed.
@@ -35,14 +37,16 @@ For each hit, open the item (read the pull request or issue, its reviews and its
 | issue the user opened or was assigned | `issue` | `author` or `contributor` | `github:<owner>/<repo>#<number>` | `<owner>/<repo>` |
 | comment thanking the user | `praise` | `recipient` | `github:<owner>/<repo>#<number>-praise-<n>` | `<owner>/<repo>` |
 
-- `title` is the item title. `url` is the item's web URL. `date` is its created date; `updated_at` is its updated time (keep the offset the connector gives).
+- `url` is the item's web URL. `date` is its created date; `updated_at` is its updated time (keep the offset the connector gives).
 - `summary` says what the user did and why, in one or two sentences. `impact` says what changed because of it, when the item shows that. Only use outcome numbers (cost, latency, users affected). Never record lines, files, comment or commit counts.
 - A pull request reached by two searches is one record. Use the same `id` and keep the scope of the repo.
 - Set `content_hash` to a short hash of the title plus the last-updated stamp, so an unchanged item can be skipped next time.
 
+`title` is the item's own title, or a short topic you write, at most 300 characters. Never body, message or comment text.
+
 ## Praise
 
-A review or comment from someone else that thanks, credits or compliments the user's work on this item. Write one `praise` record with `praise: {from, from_role, quote}`. The quote is at most 300 characters and must be a short excerpt, not the whole comment. Leave `from_role` empty if unknown.
+A review or comment from someone else that thanks, credits or compliments the user's work on this item. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
 
 ## Skip
 

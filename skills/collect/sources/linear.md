@@ -2,6 +2,8 @@
 
 Source name: `linear`. Scopes are team keys (`PLAT`) or project names. Find the tools by listing the connector's tools: look for issue list or search with filters (assignee, creator, updated after), issue read and comment read.
 
+Query syntax is a starting point; verify against your connector's tool descriptions.
+
 ## Find my activity
 
 Per team, filter issues with `updatedAt >= <since>` and any of: creator is me, assignee is me, I commented, I am mentioned. If the connector has no "updated after" filter, order by last updated descending and page until the first item older than `<since>`.
@@ -25,9 +27,11 @@ Read each issue and the user's comments in the session. Never copy raw content: 
 
 `date` is the created date, `updated_at` the updated time, `url` the issue URL.
 
+`title` is the item's own title, or a short topic you write, at most 300 characters. Never body, message or comment text.
+
 ## Praise
 
-A comment from another person that thanks or credits the user's work. One `praise` record with `praise: {from, from_role, quote}`; quote at most 300 characters.
+A comment from another person that thanks or credits the user's work. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
 
 ## Skip
 

@@ -2,6 +2,8 @@
 
 Source name: `google-drive`. Scopes are shared drive names or folder names. Find the tools by listing the connector's tools: look for file search with a query, file metadata, file content read and comments or revisions listing.
 
+Query syntax is a starting point; verify against your connector's tool descriptions.
+
 ## Find my activity
 
 Search the scope for files modified since the cursor: a query like `modifiedTime > '<since>'` within the folder or drive. Then keep files where the user is the owner, a recent editor (check revisions or `lastModifyingUser`), or an author of a comment.
@@ -26,9 +28,11 @@ Open matching files in the session to understand the user's contribution. Never 
 
 `date` is the created date; `updated_at` is the modified time. `url` is the file's web link.
 
+`title` is the item's own title, or a short topic you write, at most 300 characters. Never body, message or comment text.
+
 ## Praise
 
-A comment from another person that thanks or credits the user. One `praise` record with `praise: {from, from_role, quote}`; quote at most 300 characters.
+A comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
 
 ## Skip
 

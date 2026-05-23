@@ -19,6 +19,14 @@ describe('source guides', () => {
       it('has a mapping table', () => {
         expect(read(f)).toMatch(/\|\s*kind\s*\|/i);
       });
+      it('states the query-syntax caveat', () => {
+        expect(read(f)).toMatch(/Query syntax is a starting point; verify against your connector's tool descriptions\./);
+      });
+      it('keeps praise quote to one sentence of at most 300 chars', () => {
+        const t = read(f);
+        expect(t).toMatch(/single sentence/i);
+        expect(t).toMatch(/300/);
+      });
       it('never tells the agent to store raw content', () => {
         expect(read(f)).toMatch(/never copy raw|raw content/i);
       });
@@ -38,6 +46,10 @@ describe('source guides', () => {
   });
   it('slack.md checks what the connector exposes', () => {
     expect(read('slack')).toMatch(/what the (slack )?connector (actually )?exposes/i);
+  });
+  it('slack.md resolves own handle; atlassian.md has no commentedBy', () => {
+    expect(read('slack')).not.toMatch(/from:@me/);
+    expect(read('atlassian')).not.toMatch(/commentedBy/);
   });
   it('atlassian.md covers jira and confluence', () => {
     const t = read('atlassian');

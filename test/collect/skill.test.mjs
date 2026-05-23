@@ -37,6 +37,28 @@ describe('collect SKILL.md', () => {
     expect(skill).toMatch(/never (prompt|ask)/i);
     expect(skill).toMatch(/never call[^\n]*begin/i);
   });
+  it('backfills oldest-first, window by window', () => {
+    expect(skill).toMatch(/oldest[- ]first/i);
+    expect(skill).not.toMatch(/newest[- ]first|newest window/i);
+    expect(skill).not.toMatch(/checkpoint/i);
+  });
+  it('runs preflight for every source before dispatching collectors', () => {
+    expect(skill).toMatch(/preflight[^\n]*before[^\n]*dispatch/i);
+    expect(skill).toMatch(/NEEDS_USER/);
+  });
+  it('scheduled column of the preflight table never asks, prompts or confirms', () => {
+    const rows = skill.split('\n').filter((l) => /^\| (Connector missing|Connector needs|Permission blocked|Rate limited)/.test(l));
+    expect(rows.length).toBe(4);
+    for (const r of rows) expect(r.split('|')[3]).not.toMatch(/\b(ask|prompt|confirm)/i);
+  });
+  it('defines title, praise quote, batch name and missing-profile behaviour', () => {
+    expect(skill).toMatch(/title[^\n]*300[^\n]*never[^\n]*(body|message|comment)/i);
+    expect(skill).toMatch(/single sentence/i);
+    expect(skill).toMatch(/<window-from>/);
+    expect(skill).toMatch(/\[\^a-z0-9\]\+/);
+    expect(skill).toMatch(/source current runner --status failed --error "not set up"/);
+    expect(skill).toMatch(/scrubbed summary[^\n]*inbox\/done/i);
+  });
   it('does not hardcode MCP tool names', () => {
     expect(skill).not.toMatch(/mcp__[a-z_]+__[a-z_]+/);
   });
@@ -53,6 +75,10 @@ describe('agents/collector.md', () => {
     expect(tools).toMatch(/Edit/);
     expect(tools).toMatch(/WebFetch/);
     expect(tools).toMatch(/Agent/);
+  });
+  it('never prompts and hands back NEEDS_USER', () => {
+    expect(body).toMatch(/NEEDS_USER source=<name> reason=<auth\|blocked\|missing\|rate-limit> detail=<short>/);
+    expect(body).not.toMatch(/\b(ask the user|prompt the user|add now|re-authenticate)\b/i);
   });
   it('runs the collect flow for exactly one source', () => {
     expect(body).toMatch(/exactly one source/i);

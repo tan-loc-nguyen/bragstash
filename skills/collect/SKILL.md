@@ -31,13 +31,17 @@ Interactive only: `node scripts/runs.mjs begin --mode interactive`. If it exits 
 
 In `--scheduled` mode skip this step.
 
-Read `profile.yml` in the data root: its `sources` list gives each `source` name, `scopes` and `connector`. If an argument names a source, run only that one. If the profile is missing, tell the user to run `/bragstash:setup` and stop.
+Read `profile.yml` in the data root: its `sources` list gives each `source` name, `scopes` and `connector`. If an argument names a source, run only that one. If the profile is missing: interactive mode tells the user to run `/bragstash:setup` and stops (after `end`). In `--scheduled` mode never prompt: run `node scripts/runs.mjs source current runner --status failed --error "not set up"` and exit.
 
 ### 2. Per source
 
 The `<source>` name is always the profile source name (for example `github`, `jira`), never the MCP server name.
 
-When more than one source is configured, start one `collector` subagent per source (in parallel) and give each its source name, whether `--scheduled` is set, and the run id. When one source is configured, run it inline. If subagents are unavailable, run sources one after another; correctness never depends on subagents.
+**Preflight runs before dispatch, in the parent.** Background collectors cannot prompt, so you (the parent skill) run step a (preflight) for every configured source first. In interactive mode that is where the user is prompted, per source. Only sources that pass preflight are dispatched.
+
+When more than one source passes, start one `collector` subagent per source (in parallel) and give each its source name, whether `--scheduled` is set, and the run id. When one source passes, run it inline. If subagents are unavailable, run sources one after another; correctness never depends on subagents.
+
+A collector never prompts. If a mid-run problem needs the user (auth expired, blocked, a rate limit that will not clear), it stops that source and returns one line: `NEEDS_USER source=<name> reason=<auth|blocked|missing|rate-limit> detail=<short>`. When you receive it in interactive mode, prompt the user per the table below (**re-authenticate**, **retry**, **add now** or **skip**), then retry or skip that source. In `--scheduled` mode there is no one to ask: log it as skipped.
 
 For each source:
 
@@ -54,13 +58,13 @@ Skipping means: `node scripts/runs.mjs source <run_id|current> <source> --status
 
 **b. Cursor.** For each scope: `node scripts/cursor.mjs since <source> <scope>`. It prints `{source, scope, since}`. `since` already includes the 3-day overlap, or is `collect_from` on a first run.
 
-**c. Fetch.** Follow the source guide's "Find my activity" and "Caps and windowing". Only the user's own activity: authored, reviewed, commented, assigned, mentioned. Praise comes from other people's messages that mention the user. Split large ranges into date windows so no query exceeds the connector's cap. A first run is a backfill from `since`, newest window first; windows can be written as separate batches.
+**c. Fetch.** Follow the source guide's "Find my activity" and "Caps and windowing". Only the user's own activity: authored, reviewed, commented, assigned, mentioned. Praise comes from other people's messages that mention the user. Split large ranges into date windows so no query exceeds the connector's cap. A first run is a backfill from `since` to now. Walk the windows **oldest first**, and write each window as its own batch (steps e to h per window). The cursor then advances window by window, so an interrupted run resumes from the last finished window and no older window is skipped.
 
-**d. Aggregate.** Open each item in the session, then write one record per item as the guide's Mapping table says. Required fields: `id`, `source`, `scope`, `kind`, `role`, `title`, `url`, `date` (YYYY-MM-DD), `updated_at` (ISO, keep the connector's offset), `employer` (from the profile), `summary` (at most 400 chars), `dimensions` (use `[]`; rule tagging fills them), `collected_at` (now, ISO), `agent` (`claude-code`) and `connector`. Add `impact` (at most 400), `related_keys`, `participants`, `content_hash` and, for praise, `praise: {from, from_role, quote}` when you have them. Use only these fields; any other field makes `ingest` reject the record. If an item's `content_hash` is unchanged from the stored record, skip re-summarising it.
+**d. Aggregate.** Open each item in the session, then write one record per item as the guide's Mapping table says. Required fields: `id`, `source`, `scope`, `kind`, `role`, `title`, `url`, `date` (YYYY-MM-DD), `updated_at` (ISO, keep the connector's offset), `employer` (from the profile), `summary` (at most 400 chars), `dimensions` (use `[]`; rule tagging fills them), `collected_at` (now, ISO), `agent` (`claude-code`) and `connector`. Add `impact` (at most 400), `related_keys`, `participants`, `content_hash` and, for praise, `praise: {from, from_role, quote}` when you have them. `title` is the item's own title, or a short topic you write, at most 300 characters; never body, message or comment text. `praise.quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself. Use only these fields; any other field makes `ingest` reject the record. If an item's `content_hash` is unchanged from the stored record, skip re-summarising it.
 
-**e. Truncation.** If the connector reported truncated or incomplete results, or you could not read the whole window, set `"complete": false` in the batch. The cursor does not advance when `complete` is false, so the next run covers the gap. Never claim `"complete": true` unless every window finished.
+**e. Truncation.** If the connector reported truncated or incomplete results, or you could not read the whole window, set `"complete": false` in that window's batch. `complete` is `true` only if that window's fetch was not truncated. The cursor does not advance when `complete` is false, so the next run covers the gap; never claim `true` for a window you could not read in full.
 
-**f. Stage.** Write the batch to `data/inbox/<source>-<scope-slug>-<timestamp>.json` (use the data root, which is `BRAGSTASH_HOME` if set). Shape:
+**f. Stage.** Write the batch to `data/inbox/<source>-<scope-slug>-<window-from>-<timestamp>.json` (use the data root, which is `BRAGSTASH_HOME` if set). `<scope-slug>` is the scope lowercased with each run of `[^a-z0-9]+` replaced by `-`; `<window-from>` is the window start date (`YYYY-MM-DD`); `<timestamp>` is the ISO time with milliseconds, with `:` replaced by `-` so it is a valid filename. Shape:
 
 ```json
 { "op": "records", "source": "github", "scope": "northwind/pricing-api",
@@ -72,7 +76,7 @@ Skipping means: `node scripts/runs.mjs source <run_id|current> <source> --status
 
 See `examples/batches/<family>.json` for a valid batch per family.
 
-**g. Ingest.** `node scripts/ingest.mjs <batch-file>`. It prints `{new, updated, unchanged, rejected, redactions, quarantined, cursor}` and then removes the batch from the inbox. Read the output:
+**g. Ingest.** `node scripts/ingest.mjs <batch-file>`. It prints `{new, updated, unchanged, rejected, redactions, quarantined, cursor}`, writes a scrubbed summary to `inbox/done/` and removes the original batch. Read the output:
 
 - `rejected` (`[{index, id, errors}]`): the record broke the schema (a raw or volume field, an unknown field, an unknown dimension, an over-length text). Fix the record and write a new batch with only those records. Do not retry more than once. The cursor will not advance past a rejected record.
 - `quarantined` (ids): a secret was found where it cannot be redacted safely. Do not retry. Report these ids to the user.

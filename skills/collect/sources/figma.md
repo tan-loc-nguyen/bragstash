@@ -2,6 +2,8 @@
 
 Source name: `figma`. Scopes are file keys (`K8dX2`) or project ids. Find the tools by listing the connector's tools: look for file metadata, file versions, comments and project file listing. Many Figma connectors are read-only and limited; use only what exists.
 
+Query syntax is a starting point; verify against your connector's tool descriptions.
+
 ## Find my activity
 
 For each scope file (or each file in a scope project), read the version history and comments after `<since>`. Keep files where the user created a version, edited, or wrote a comment, or where a comment mentions the user. Open the file's metadata and comments in the session to understand the user's contribution. Never copy raw content: no layer data, no designs, no comment text, no exported images.
@@ -23,9 +25,11 @@ For each scope file (or each file in a scope project), read the version history 
 
 `date` is the file's created date; `updated_at` is the last version or comment time. `url` is the file link.
 
+`title` is the item's own title, or a short topic you write, at most 300 characters. Never body, message or comment text.
+
 ## Praise
 
-A comment from another person that thanks or credits the user. One `praise` record with `praise: {from, from_role, quote}`; quote at most 300 characters.
+A comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
 
 ## Skip
 

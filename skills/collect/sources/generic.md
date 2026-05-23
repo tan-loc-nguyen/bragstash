@@ -2,6 +2,8 @@
 
 For any connector that has no guide here. The user confirms the mapping once, and it is saved so later runs, including scheduled ones, never ask again.
 
+Query syntax is a starting point; verify against your connector's tool descriptions.
+
 ## Find my activity
 
 1. List the connector's tools. Look for: search or list with a modified-since filter, read one item, and a way to identify "me".
@@ -26,9 +28,11 @@ Valid kinds: `pr-authored`, `pr-reviewed`, `issue`, `doc`, `doc-comment`, `threa
 
 After the user confirms, save the mapping under that source's entry in `profile.yml` (a `mapping` note listing the table rows) so it is reused. In `--scheduled` mode, never ask: if there is no saved mapping, skip the source and log why.
 
+`title` is the item's own title, or a short topic you write, at most 300 characters. Never body, message or comment text.
+
 ## Praise
 
-Messages or comments from other people that thank or credit the user. One `praise` record with `praise: {from, from_role, quote}`; quote at most 300 characters.
+Messages or comments from other people that thank or credit the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
 
 ## Skip
 

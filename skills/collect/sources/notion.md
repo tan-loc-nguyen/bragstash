@@ -2,6 +2,8 @@
 
 Source name: `notion`. Scopes are workspace areas: a teamspace, database or page tree name. Find the tools by listing the connector's tools: look for search, fetch page, query database and comments.
 
+Query syntax is a starting point; verify against your connector's tool descriptions.
+
 ## Find my activity
 
 Notion search cannot filter by time. So do not search for "since"; instead page through results sorted by last-edited time, newest first, and stop at the cursor:
@@ -31,9 +33,11 @@ Notion search cannot filter by time. So do not search for "since"; instead page 
 
 `date` is the created date; `updated_at` is the last-edited time. `url` is the page URL.
 
+`title` is the item's own title, or a short topic you write, at most 300 characters. Never body, message or comment text.
+
 ## Praise
 
-A comment from another person that thanks or credits the user. One `praise` record with `praise: {from, from_role, quote}`; quote at most 300 characters.
+A comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
 
 ## Skip
 
