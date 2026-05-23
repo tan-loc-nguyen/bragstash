@@ -12,7 +12,7 @@ Check what the connector exposes, in this order:
 2. **Channel history** (read messages from a channel since a timestamp). For each scope channel, read since the cursor, then keep only threads where the user posted, or where someone mentioned the user.
 3. **Threads** (read replies for a thread timestamp), to open any thread the user took part in.
 
-If the connector exposes neither search nor history, say so: interactive mode tells the user and offers skip; `--scheduled` mode logs `runs.mjs source current slack --status skipped --error "connector exposes no message read capability"`.
+If the connector exposes neither search nor history, the parent's preflight detects this and handles the skip (or logs a skip in `--scheduled` mode). A collector that hits it anyway returns `NEEDS_USER source=slack reason=missing detail=no message read capability`.
 
 Read each candidate thread in the session and write one record per thread, not per message. Never copy raw message text into a record; summarise what the user did.
 

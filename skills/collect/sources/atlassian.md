@@ -9,7 +9,7 @@ Query syntax is a starting point; verify against your connector's tool descripti
 **Jira**, per project, with JQL and `updated >= "<since>"`:
 
 - `project = <KEY> AND updated >= "<since>" AND (assignee = currentUser() OR reporter = currentUser())`.
-- Issues the user only commented on: use `issue in issueHistory()` style clauses or a comment search where the connector offers one; otherwise read the comments of the candidate issues from the first query and keep those the user wrote.
+- Issues the user only commented on: search comments where supported; otherwise read the comments of the candidate issues from the first query and keep those the user wrote.
 - Read each issue's summary, status history and the user's comments in the session.
 
 **Confluence**, per space, with CQL and `lastmodified >= "<since>"`:

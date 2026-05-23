@@ -16,7 +16,8 @@ Notion search cannot filter by time. So do not search for "since"; instead page 
 ## Caps and windowing
 
 - Search pages are small; follow the next-page cursor.
-- Because the sort is by last-edited, a run is bounded by the cursor, not by a query window. For a first backfill, stop at `collect_from`.
+- Exception to per-window fetching: Notion cannot filter by time, so there is one newest-first pass, not one query per window. Page newest-first by last-edited time until `<since>` (for a first backfill, `collect_from`), and collect items into per-window buckets by their last-edited date. Within a window, skip items newer than the window's end and stop at the window's start.
+- Write one batch per window, oldest window first. A window's batch is `"complete": true` only if the paging reached that window's start without truncation. If paging was cut off, the windows newer than the truncation point are `true` and the older, unreached windows are `false` (or are not written). The cursor must never advance past an unfetched gap.
 - If the connector cuts the listing off before reaching `<since>`, set `"complete": false`.
 - Honour rate-limit delays.
 

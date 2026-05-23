@@ -62,3 +62,33 @@ describe('source guides', () => {
     expect(t).toMatch(/profile\.yml/);
   });
 });
+
+describe('collector-run context never prompts', () => {
+  const FORBIDDEN = /ask the user|prompt the user|offers skip|tells the user|confirm the mapping|add now|re-authenticate|is a prompt/i;
+  const files = [
+    ...fs.readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => join(dir, f)),
+    join(root, 'agents', 'collector.md'),
+  ];
+  for (const f of files) {
+    it(`${f.slice(root.length + 1)} has no preflight-only wording`, () => {
+      expect(fs.readFileSync(f, 'utf8')).not.toMatch(FORBIDDEN);
+    });
+  }
+  it('github and slack hand back NEEDS_USER', () => {
+    expect(read('github')).toMatch(/NEEDS_USER source=github reason=blocked/);
+    expect(read('slack')).toMatch(/NEEDS_USER[^\n]*reason=missing/);
+  });
+  it('generic hands back NEEDS_USER for an unconfirmed mapping', () => {
+    expect(read('generic')).toMatch(/NEEDS_USER[^\n]*reason=missing detail=no confirmed mapping/);
+  });
+  it('notion buckets items into windows and never leaves a gap', () => {
+    const t = read('notion');
+    expect(t).not.toMatch(/not by a query window/);
+    expect(t).toMatch(/bucket/i);
+    expect(t).toMatch(/oldest window first/i);
+    expect(t).toMatch(/skip items newer than/i);
+  });
+  it('generic skips items newer than the window end', () => {
+    expect(read('generic')).toMatch(/skip items newer than/i);
+  });
+});
