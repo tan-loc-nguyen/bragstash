@@ -18,17 +18,16 @@ const DIRS = ['evidence', 'inbox/done', 'inbox/quarantine', 'inbox/drafts', 'inp
 const isDir = (p) => fs.stat(p).then((s) => s.isDirectory(), () => false);
 
 describe('init-data', () => {
-  it('creates every directory and copies the example profile and rubric', async () => {
+  it('creates every directory and no yml files, so a fresh clone stays not set up', async () => {
     const out = await initData({ installHooks: async () => '.githooks' });
     for (const d of DIRS) expect(await isDir(path.join(home, d)), d).toBe(true);
-    expect((await fs.readFile(path.join(home, 'profile.yml'), 'utf8')).length).toBeGreaterThan(0);
-    expect((await fs.readFile(path.join(home, 'rubric.yml'), 'utf8')).length).toBeGreaterThan(0);
+    expect((await fs.readdir(home)).filter((f) => f.endsWith('.yml'))).toEqual([]);
     expect(out.hooks_path).toBe('.githooks');
-    expect(out.created).toContain('profile.yml');
     expect(out.created).toContain('inbox/drafts');
+    expect(out.created.some((c) => c.endsWith('.yml'))).toBe(false);
   });
 
-  it('a second run never overwrites an edited profile.yml', async () => {
+  it('a second run creates nothing and leaves user files alone', async () => {
     await initData({ installHooks: async () => '.githooks' });
     await fs.writeFile(path.join(home, 'profile.yml'), 'name: Edited\n');
     const out = await initData({ installHooks: async () => '.githooks' });

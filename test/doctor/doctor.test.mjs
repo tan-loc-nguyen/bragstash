@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { runDoctor } from '../../scripts/doctor.mjs';
 
 let home;
@@ -22,6 +24,7 @@ const scripts = {
 const deps = (over = {}) => ({
   tracked: async () => [],
   hooksPath: async () => '.githooks',
+  hookFile: async () => true,
   settings: async () => ({}),
   runScript: async (name) => over.scripts?.[name] ?? scripts[name],
   ...over,
@@ -31,7 +34,7 @@ const byId = (res, id) => res.checks.find((c) => c.id === id);
 describe('doctor', () => {
   it('reports every check id, all ok on a healthy setup', async () => {
     const res = await runDoctor(deps());
-    expect(res.checks.map((c) => c.id)).toEqual(['git-tracked-data', 'hooks-path', 'user-allow-rules', 'schema', 'schedule', 'recent-runs', 'quarantine']);
+    expect(res.checks.map((c) => c.id)).toEqual(['git-tracked-data', 'hooks-path', 'user-allow-rules', 'schema', 'example-config', 'rubric-rules', 'schedule', 'recent-runs', 'quarantine']);
     expect(res.checks.every((c) => c.status === 'ok')).toBe(true);
   });
 
@@ -95,5 +98,51 @@ describe('doctor', () => {
     const res = await runDoctor(deps({ reconcile: true }));
     expect(res.reconcile).toEqual([{ id: 'github:a/b#1', url: 'https://example.test/a/b/1' }]);
     expect((await runDoctor(deps())).reconcile).toBeUndefined();
+  });
+
+  it('hooks-path warns when .githooks/pre-commit is missing', async () => {
+    const res = await runDoctor(deps({ hookFile: async () => false }));
+    expect(byId(res, 'hooks-path').status).toBe('warn');
+    expect(byId(res, 'hooks-path').message).toContain('pre-commit');
+  });
+
+  it('schedule installed without schedule.json says to re-run schedule', async () => {
+    const res = await runDoctor(deps({ scripts: { 'schedule.mjs': { code: 0, json: { installed: true, cadence: null, at: null, on_missed: 'notify' } } } }));
+    expect(byId(res, 'schedule').status).toBe('warn');
+    expect(byId(res, 'schedule').message).toContain('re-run /bragstash:schedule');
+    expect(byId(res, 'schedule').message).not.toContain('null');
+  });
+
+  it('example-config fails on a copied example profile or the example employer, warns on the example rubric', async () => {
+    const ex = fileURLToPath(new URL('../../examples/', import.meta.url));
+    await fs.copyFile(path.join(ex, 'profile.yml'), path.join(home, 'profile.yml'));
+    await fs.copyFile(path.join(ex, 'rubric.yml'), path.join(home, 'rubric.yml'));
+    let res = await runDoctor(deps());
+    expect(byId(res, 'example-config').status).toBe('fail');
+    await fs.writeFile(path.join(home, 'profile.yml'), 'name: Real Person\nemployer: northwind\n');
+    res = await runDoctor(deps());
+    expect(byId(res, 'example-config').status).toBe('fail');
+    await fs.writeFile(path.join(home, 'profile.yml'), 'name: Real Person\nemployer: acme\n');
+    res = await runDoctor(deps());
+    expect(byId(res, 'example-config').status).toBe('warn'); // rubric still has the example company
+    await fs.writeFile(path.join(home, 'rubric.yml'), 'company: Acme\nlevels: [L1]\ndimensions: []\n');
+    res = await runDoctor(deps());
+    expect(byId(res, 'example-config').status).toBe('ok');
+  });
+
+  it('rubric-rules warns on empty rules', async () => {
+    await fs.writeFile(path.join(home, 'rubric.yml'), 'company: Acme\nlevels: [L1]\ndimensions:\n  - {id: a, name: A, criteria: {L1: x}, rule: {}}\n  - {id: b, name: B, criteria: {L1: x}, rule: {kinds: [issue]}}\n  - {id: c, name: C, criteria: {L1: x}}\n');
+    const res = await runDoctor(deps());
+    expect(byId(res, 'rubric-rules').status).toBe('warn');
+    expect(byId(res, 'rubric-rules').message).toContain('a');
+    expect(byId(res, 'rubric-rules').message).not.toMatch(/\bb\b.*\bc\b/);
+  });
+
+  it('the real CLI on a fresh clone exits 3 with the setup hint, not 1', async () => {
+    const script = fileURLToPath(new URL('../../scripts/doctor.mjs', import.meta.url));
+    const r = spawnSync(process.execPath, [script], { env: { ...process.env, BRAGSTASH_HOME: home }, encoding: 'utf8' });
+    expect(r.status).toBe(3);
+    expect(r.stderr).toContain('bragstash is not set up — run /bragstash:setup');
+    expect(JSON.parse(r.stdout).checks.length).toBeGreaterThan(0);
   });
 });

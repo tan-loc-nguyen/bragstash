@@ -1,16 +1,14 @@
 import fs from 'node:fs/promises';
-import { constants } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runCli, UsageError } from './lib/cli.mjs';
-import { dataRoot, repoRoot } from './lib/paths.mjs';
+import { dataRoot } from './lib/paths.mjs';
 import { installGitHooks } from './lib/git-safety.mjs';
 
 const DIRS = ['evidence', 'inbox/done', 'inbox/quarantine', 'inbox/drafts', 'inputs', 'templates', 'output', 'state'];
-const EXAMPLES = ['profile.yml', 'rubric.yml'];
 
-// Creates the data/ layout and copies the example profile and rubric only when absent.
-// Safe to run again: it never overwrites a file.
+// Creates the data/ layout only. It never copies example files, so a fresh clone stays "not set up"
+// until /bragstash:setup writes profile.yml and rubric.yml. Safe to run again.
 export async function initData({ installHooks = installGitHooks } = {}) {
   const root = dataRoot();
   const created = [];
@@ -19,14 +17,6 @@ export async function initData({ installHooks = installGitHooks } = {}) {
     const existed = await fs.stat(dir).then(() => true, () => false);
     await fs.mkdir(dir, { recursive: true });
     if (!existed) created.push(d);
-  }
-  for (const f of EXAMPLES) {
-    try {
-      await fs.copyFile(join(repoRoot(), 'examples', f), join(root, f), constants.COPYFILE_EXCL);
-      created.push(f);
-    } catch (err) {
-      if (err.code !== 'EEXIST') throw err;
-    }
   }
   let hooks_path = null;
   try {

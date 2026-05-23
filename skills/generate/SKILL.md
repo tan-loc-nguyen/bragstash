@@ -47,7 +47,7 @@ Run `node scripts/check-output.mjs <draft> --type <type>`. It exits 1 when `pass
 
 ## 6. Optional faithfulness pass
 
-Code proves a citation exists, not that the claim matches it. Offer to run a fresh subagent that is given only the saved document and the cited records, and asked to flag each claim that overstates or contradicts its record. Show the flags, and apply the fixes by editing the draft and repeating step 5. Do not run this without the user's yes.
+Code proves a citation exists, not that the claim matches it. Offer to run a fresh subagent that is given only the saved document and the cited records, and asked to flag each claim that overstates or contradicts its record. Show the flags, and apply the fixes by editing the draft and repeating step 5. After re-saving, tell the user which file supersedes the earlier one (`--save` never overwrites, so the fixed version has a new suffix and the earlier file is now stale). Do not run this without the user's yes.
 
 ## 7. After
 

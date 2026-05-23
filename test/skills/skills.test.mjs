@@ -69,6 +69,25 @@ describe('skills', () => {
   });
 });
 
+describe('review round 1 skill text', () => {
+  it('setup excludes write verbs, handles missing/auth/blocked connectors, asks both schedule questions', () => {
+    const t = read('setup');
+    for (const w of ['create', 'update', 'delete', 'merge', 'archive', 'transition', 'upload']) expect(t).toContain(w);
+    expect(t).toMatch(/even if it also contains/i);
+    expect(t).toMatch(/add now/i);
+    expect(t).toMatch(/re-authenticate/i);
+    expect(t).toMatch(/retry/i);
+    expect(t).toMatch(/skipping a source never stalls setup/i);
+    expect(t).toContain('02:00');
+    expect(t).toContain('--on-missed');
+    expect(t).toMatch(/replace `company`/);
+    expect(t).toMatch(/never copies? (the )?example/i);
+  });
+  it('generate says which file supersedes the earlier one', () => {
+    expect(read('generate')).toMatch(/supersedes/);
+  });
+});
+
 describe('batch examples in skills', () => {
   const blocks = (name) => [...read(name).matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]));
   it('tag and log examples are valid batches', () => {
