@@ -2,6 +2,8 @@
 // Blocks commits that stage anything under data/ (except data/.gitkeep) or text containing a secret.
 // Plain Node, no shell builtins, so it works wherever git runs hooks (macOS, Linux, Git for Windows).
 import { execFileSync } from 'node:child_process';
+import { resolve, dirname, basename } from 'node:path';
+import { statSync, readFileSync } from 'node:fs';
 import { scanText } from '../scripts/lib/secrets.mjs';
 
 const git = (args, opts = {}) => execFileSync('git', args, { maxBuffer: 256 * 1024 * 1024, ...opts });
@@ -20,6 +22,37 @@ const EXEMPT = new Set([
   'test/guard/pre-commit.test.mjs',
   'test/secrets/scan.test.mjs',
 ]);
+
+// A redirected work tree or index could make this hook check different files than git commits.
+// git itself sets GIT_DIR (linked worktrees) and GIT_INDEX_FILE (the repo's own index or lock) while
+// a hook runs, so those are only refused when they differ from the real git dir found via ./.git.
+function realGitDir() {
+  const dotGit = resolve('.git');
+  if (statSync(dotGit).isDirectory()) return dotGit;
+  const m = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGit, 'utf8'));
+  return m ? resolve(m[1].trim()) : null;
+}
+const redirected = () => {
+  if (process.env.GIT_WORK_TREE) return true;
+  try {
+    if (git(['config', 'core.worktree']).toString().trim()) return true;
+  } catch { /* exit 1 = unset, the normal case */ }
+  const { GIT_DIR: dir, GIT_INDEX_FILE: idx } = process.env;
+  if (!dir && !idx) return false;
+  let real;
+  try { real = realGitDir(); } catch { return true; }
+  if (!real) return true;
+  if (dir && resolve(dir) !== real) return true;
+  if (idx) {
+    const f = resolve(idx);
+    if (dirname(f) !== real || !/^(?:index|index\.lock|next-index-\d+\.lock)$/.test(basename(f))) return true;
+  }
+  return false;
+};
+if (redirected()) {
+  console.error('bragstash pre-commit: refusing to commit with a redirected work tree/index.');
+  process.exit(1);
+}
 
 const staged = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'])
   .toString('utf8').split('\0').filter(Boolean);

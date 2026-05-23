@@ -68,4 +68,29 @@ describe('pre-commit hook', () => {
     expect(r.status).toBe(0);
     expect(r.stderr).toMatch(/skipped.*src\/blob\.bin/s);
   });
+  it('refuses to commit with a redirected work tree', async () => {
+    await put('src/c.mjs', 'export const c = 3;\n');
+    git('add', 'src/c.mjs');
+    const r = spawnSync('git', ['commit', '-m', 'redirected'], { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_WORK_TREE: repo } });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/redirected work tree\/index/);
+    expect(git('commit', '-m', 'normal').status).toBe(0);
+  });
+  it('refuses when core.worktree is set', async () => {
+    await put('src/d.mjs', 'export const d = 4;\n');
+    git('add', 'src/d.mjs');
+    git('config', 'core.worktree', repo);
+    const r = git('commit', '-m', 'wt');
+    git('config', '--unset', 'core.worktree');
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/redirected work tree\/index/);
+  });
+  it('refuses a foreign GIT_INDEX_FILE', async () => {
+    const r = spawnSync('git', ['commit', '--allow-empty', '-m', 'idx'], { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_INDEX_FILE: join(tmpdir(), 'other-index') } });
+    expect(r.status).not.toBe(0);
+  });
+  it('refuses a GIT_DIR that is not the repo git dir', async () => {
+    const r = spawnSync('git', ['commit', '--allow-empty', '-m', 'gd'], { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_DIR: join(tmpdir(), 'elsewhere.git') } });
+    expect(r.status).not.toBe(0);
+  });
 });

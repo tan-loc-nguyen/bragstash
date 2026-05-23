@@ -57,7 +57,7 @@ describe('guard Bash', () => {
     'bash -c "git add ."', "sh -c 'git add -A'", 'zsh -c "echo hi; git stage ."', 'echo x | git add .',
     'git --git-dir=.git add .', 'git --work-tree . add .', 'git add ./data', 'git add :/', 'git add "d?ta"',
   ])('denies bypass form %s', (c) => expect(bash(c)).toBe(2));
-  it.each(['git -c core.x=1 add src/a.mjs', 'bash -c "git add src/a.mjs"', 'git add ./src/a.mjs'])(
+  it.each(['bash -c "git add src/a.mjs"', 'git add ./src/a.mjs'])(
     'allows %s', (c) => expect(bash(c)).toBe(0));
   it.each([
     '/usr/bin/git add .', 'git add $(pwd)', 'git add $PWD', 'git add "$d"', 'git add ~/x', 'git -C data add x',
@@ -65,7 +65,7 @@ describe('guard Bash', () => {
     'git ls-files | xargs git add', 'git add -u', 'git add `pwd`', 'git.exe add -A', 'git --git-dir=x add y', 'git commit --include a',
     'pushd data; git add x', 'git add /abs/path', 'find . -exec git add {} \\;',
   ])('denies allow-list violation %s', (c) => expect(bash(c)).toBe(2));
-  it.each(['git add test/x.test.mjs docs/y.md', 'git commit -m "msg"', 'git -c core.x=1 add src/a.mjs', '/usr/bin/git add src/a.mjs', 'git add -f src/a.mjs'])(
+  it.each(['git add test/x.test.mjs docs/y.md', 'git commit -m "msg"', '/usr/bin/git add src/a.mjs', 'git add -f src/a.mjs'])(
     'allows %s', (c) => expect(bash(c)).toBe(0));
   it.each(['echo x > data/evidence/y', 'cp a data/evidence/', 'echo x > DATA/Evidence/y', 'tee data\\evidence\\y'])(
     'denies shell reference to evidence: %s', (c) => expect(bash(c)).toBe(2));
@@ -76,6 +76,33 @@ describe('guard Bash', () => {
   });
   it.each(['git add src/a.mjs', 'git add src/data/x.mjs', 'git commit -m "add data docs"', 'git status', 'ls data'])(
     'allows %s', (c) => expect(bash(c)).toBe(0));
+});
+
+describe('guard Bash round 3', () => {
+  const repo = join(dirname(guard), '..');
+  const bashIn = (command, cwd) => run({ tool_name: 'Bash', tool_input: { command }, ...(cwd ? { cwd } : {}) }).status;
+  it.each([
+    'GIT_WORK_TREE=data git add x', 'GIT_DIR=x git status', 'FOO=1 git add src/a.mjs', 'env X=1 git add src/a.mjs',
+    'export GIT_INDEX_FILE=/tmp/i; git status', 'export GIT_CONFIG_COUNT=1', 'GIT_CONFIG_GLOBAL=x git log',
+    'git -c core.x=1 add src/a.mjs', 'git -c alias.ad=add ad x',
+    'git config alias.ad add', 'git config core.worktree data', 'git config --local core.hooksPath x', 'git config include.path x',
+    'git ad x', 'git update-index --add data/x', 'git apply p.diff', 'git read-tree HEAD', 'git checkout-index -a', 'git mv a b',
+    'echo > data/evi"dence"/x', "echo > data/evi\\dence/x", 'mv x data/ev*/', 'cd data && echo > evidence/x', 'echo > data/e?idence/x',
+  ])('denies %s', (c) => expect(bashIn(c)).toBe(2));
+  it.each(['git add src/a.mjs', 'git commit -m "msg"', 'git status', 'git diff', 'git log', 'git config user.name x', 'git ls-files'])(
+    'allows %s', (c) => expect(bashIn(c, repo)).toBe(0));
+  it('denies staging or committing when cwd is inside the data root or outside the repo', () => {
+    expect(bashIn('git add src/a.mjs', home)).toBe(2);
+    expect(bashIn('git add src/a.mjs', join(home, 'inbox'))).toBe(2);
+    expect(bashIn('git commit -m x', home)).toBe(2);
+    expect(bashIn('git add src/a.mjs', tmpdir())).toBe(2);
+    expect(bashIn('git status', home)).toBe(0);
+  });
+  it('denies non-ingest commands when cwd is inside evidence/, allows ingest', () => {
+    const cwd = join(home, 'evidence', 'github');
+    expect(bashIn('echo hi', cwd)).toBe(2);
+    expect(bashIn('node scripts/ingest.mjs ../../inbox/b.json', cwd)).toBe(0);
+  });
 });
 
 describe('guard MultiEdit and NotebookEdit', () => {

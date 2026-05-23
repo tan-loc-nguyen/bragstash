@@ -1,7 +1,7 @@
 // PreToolUse hook (defense in depth). Reads hook JSON on stdin; exit 2 + reason on stderr denies.
 // Malformed input or an internal error exits 0 with a warning: this must never brick the session.
 import { resolve, relative, isAbsolute, sep, posix } from 'node:path';
-import { dataRoot } from './lib/paths.mjs';
+import { dataRoot, repoRoot } from './lib/paths.mjs';
 import { scanText } from './lib/secrets.mjs';
 
 const deny = (reason) => {
@@ -39,6 +39,9 @@ async function checkWrite(input, cwd) {
   }
 }
 
+// Scope note: this is defense in depth, not a sandbox. Indirection such as `alias g=git` or `$G add`
+// is out of scope; `.gitignore` and the pre-commit hook remain the backstops.
+//
 // Allow-list for git staging. A `git add`/`stage` or `commit -a` is denied unless it is provably
 // harmless; over-blocking is acceptable. See the conditions in checkGit.
 const OPENERS = /^[("'`$]+/;
@@ -57,27 +60,50 @@ function pathspecOk(arg) {
   return p !== '.' && p !== '..' && !p.startsWith('../') && p !== 'data' && !p.startsWith('data/');
 }
 
+const KNOWN_SUBS = new Set(('status diff log show add commit rm restore branch checkout switch fetch pull push merge rebase stash tag remote init clone worktree blame grep ls-files rev-parse describe reset config cherry-pick revert').split(' '));
+const READ_ONLY_SUBS = new Set(['status', 'diff', 'log', 'show']);
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const DANGEROUS_CONFIG = /^(?:alias\.|core\.worktree$|core\.hookspath$|include)/i;
+
+const inside = (child, parent) => {
+  const rel = relative(norm(resolve(parent)), norm(resolve(child)));
+  return rel === '' || !(rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel));
+};
+
 function checkGit(tokens, gi, ctx) {
+  // Env-var prefixes (`GIT_WORK_TREE=data git add x`, `env X=1 git ...`) can redirect git.
+  for (const t of tokens.slice(0, gi)) {
+    const c = t.replace(OPENERS, '');
+    if (ASSIGNMENT.test(c) || c === 'env') deny('git commands may not be prefixed with environment assignments or env.');
+  }
   // `bash -c "git add x"` leaves an opener on the git token and a closer on the last token.
   const opened = OPENERS.test(tokens[gi]);
   const args0 = tokens.slice(gi + 1);
   if (opened && args0.length) args0[args0.length - 1] = args0[args0.length - 1].replace(CLOSERS, '');
   let i = 0;
-  let badGlobal = false;
+  let hasGlobal = false;
   while (i < args0.length && args0[i].startsWith('-')) {
-    if (args0[i] === '-c') i += 2;
-    else {
-      badGlobal = true;
-      i += ['-C', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--super-prefix', '--config-env'].includes(args0[i]) ? 2 : 1;
-    }
+    hasGlobal = true;
+    i += ['-c', '-C', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--super-prefix', '--config-env'].includes(args0[i]) ? 2 : 1;
   }
   const sub = args0[i];
   const args = args0.slice(i + 1);
-  if (sub === 'add' || sub === 'stage') {
+  if (sub === undefined) return;
+  if (!KNOWN_SUBS.has(sub)) deny(`git ${sub} is not on the guard's allow-list (aliases and index plumbing are denied).`);
+  if (hasGlobal && !READ_ONLY_SUBS.has(sub)) deny('git global options (-c, -C, --git-dir, --work-tree, ...) are denied.');
+  if (sub === 'config' && args.some((a) => DANGEROUS_CONFIG.test(a))) {
+    deny('git config alias.*, core.worktree, core.hooksPath and include.* may not be set.');
+  }
+  if (sub === 'add' || sub === 'stage' || sub === 'commit') {
+    if (ctx.cwd && (inside(ctx.cwd, dataRoot()) || !inside(ctx.cwd, repoRoot()))) {
+      deny('staging or committing is only allowed from inside the repo and outside the data root.');
+    }
+  }
+  if (sub === 'add') {
     const bad =
-      badGlobal || ctx.cdSeen || ctx.xargs ||
+      ctx.cdSeen || ctx.xargs ||
       args.some((a) => (a.startsWith('-') ? !SAFE_ADD_FLAGS.has(a) : a !== '--' && !pathspecOk(a)));
-    if (bad) deny('git add/stage is only allowed for explicit, plain repo paths outside data/ (no -A, ., globs, variables, cd or -C).');
+    if (bad) deny('git add is only allowed for explicit, plain repo paths outside data/ (no -A, ., globs, variables, cd or -C).');
   } else if (sub === 'commit') {
     if (args.some((a) => a === '--all' || a === '--include' || /^-[a-zA-Z]*[ai][a-zA-Z]*$/.test(a))) {
       deny('git commit -a/--include could stage data/. Stage explicit non-data paths instead.');
@@ -85,19 +111,30 @@ function checkGit(tokens, gi, ctx) {
   }
 }
 
-function checkBash(input) {
+function checkBash(input, cwd) {
   const command = input.command;
   if (typeof command !== 'string') return;
 
   // Shell writes into evidence/ are denied; only the plain ingest command may mention it.
-  const folded = command.replace(/\\/g, '/').toLowerCase();
-  const evidenceAbs = resolve(dataRoot(), 'evidence').replace(/\\/g, '/').toLowerCase();
-  if (folded.includes('data/evidence') || folded.includes(evidenceAbs)) {
-    const ingest = /^\s*(?:\S*node(?:\.exe)?\s+)?\S*scripts\/ingest\.mjs\s+[\w./:-]+\s*$/i;
-    if (!ingest.test(command.replace(/\\/g, '/'))) deny('data/evidence/ is written only by scripts/ingest.mjs.');
+  const INGEST = /^\s*(?:\S*node(?:\.exe)?\s+)?\S*scripts\/ingest\.mjs\s+[\w./:-]+\s*$/i;
+  const isIngest = INGEST.test(command.replace(/\\/g, '/'));
+  if (!isIngest) {
+    const stripped = command.replace(/["'\\]/g, '').toLowerCase();
+    const evidenceAbs = resolve(dataRoot(), 'evidence').replace(/\\/g, '/').toLowerCase();
+    if (
+      (stripped.includes('data') && stripped.includes('evidence')) ||
+      /data[^\s/]*\/[^\s/]*[*?[]/.test(stripped) ||
+      command.replace(/\\/g, '/').toLowerCase().includes(evidenceAbs) ||
+      (cwd && inside(cwd, resolve(dataRoot(), 'evidence')))
+    ) {
+      deny('data/evidence/ is written only by scripts/ingest.mjs.');
+    }
+  }
+  if (/\bGIT_(?:DIR|WORK_TREE|INDEX_FILE|CONFIG\w*)\s*=/.test(command)) {
+    deny('setting GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE or GIT_CONFIG* is denied.');
   }
 
-  const ctx = { cdSeen: false, xargs: /\bxargs\b/.test(command) };
+  const ctx = { cdSeen: false, xargs: /\bxargs\b/.test(command), cwd };
   for (const tokens of splitSegments(command)) {
     tokens.forEach((raw, idx) => {
       const tok = raw.replace(OPENERS, '');
@@ -119,7 +156,7 @@ async function main() {
   }
   const input = payload?.tool_input ?? {};
   if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(payload?.tool_name)) await checkWrite(input, payload.cwd);
-  else if (payload?.tool_name === 'Bash') checkBash(input);
+  else if (payload?.tool_name === 'Bash') checkBash(input, payload.cwd);
 }
 
 try {
