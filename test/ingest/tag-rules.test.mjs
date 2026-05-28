@@ -29,4 +29,13 @@ describe('applyRules', () => {
   it('a dimension without rule never tags', () => {
     expect(applyRules(record({ kind: 'pr-reviewed', role: 'reviewer', title: 'incident' }), rubric)).not.toContain('manual-only');
   });
+  it('an empty rule tags nothing, because tags are add-only', () => {
+    const r = { dimensions: [{ id: 'a', rule: {} }, { id: 'b', rule: { kinds: [], roles: [], keywords: [] } }, { id: 'c', rule: { keywords: [] } }] };
+    expect(applyRules(record({ kind: 'pr-authored', title: 'anything' }), r)).toEqual([]);
+  });
+  it('a rule with only kinds still works', () => {
+    const r = { dimensions: [{ id: 'a', rule: { kinds: ['pr-authored'] } }] };
+    expect(applyRules(record({ kind: 'pr-authored' }), r)).toEqual(['a']);
+    expect(applyRules(record({ kind: 'issue' }), r)).toEqual([]);
+  });
 });
