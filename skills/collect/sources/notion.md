@@ -6,19 +6,21 @@ Query syntax is a starting point; verify against your connector's tool descripti
 
 ## Find my activity
 
-Notion search cannot filter by time. So do not search for "since"; instead page through results sorted by last-edited time, newest first, and stop at the cursor:
+Notion search cannot filter by time. So do not search for "since"; sort by last-edited time and page until you reach the boundary. Search (or query the scope's database) sorted by `last_edited_time`; the direction depends on the mode:
 
-1. Search (or query the scope's database) with sort by last edited, descending.
-2. Page through results. Stop at the first page whose items are all older than `<since>`.
-3. For each item at or after `<since>`, check whether the user created it, last edited it, was assigned it or was mentioned in it (created-by, last-edited-by, people properties, mentions).
-4. Fetch matching pages and read their comments in the session. Never copy raw content: no page body, no block text, no comment text.
+- **Backfill** (no cursor yet, or `<since>` older than about 30 days): sort **ascending**. Page oldest-first from `collect_from`, bucket items into windows, and write one batch per window, oldest first.
+- **Incremental** (`<since>` within about 30 days): sort **descending**. Page until an item's `last_edited_time` is before `<since>`, then stop.
+
+For each item in range, check whether the user created it, last edited it, was assigned it or was mentioned in it (created-by, last-edited-by, people properties, mentions).
+Then fetch matching pages and read their comments in the session. Never copy raw content: no page body, no block text, no comment text.
 
 ## Caps and windowing
 
 - Search pages are small; follow the next-page cursor.
-- Exception to per-window fetching: Notion cannot filter by time, so there is one newest-first pass, not one query per window. Page newest-first by last-edited time until `<since>` (for a first backfill, `collect_from`), and collect items into per-window buckets by their last-edited date. Within a window, skip items newer than the window's end and stop at the window's start.
-- Write one batch per window, oldest window first. A window's batch is `"complete": true` only if the paging reached that window's start without truncation. If paging was cut off, the windows newer than the truncation point are `true` and the older, unreached windows are `false` (or are not written). The cursor must never advance past an unfetched gap.
-- If the connector cuts the listing off before reaching `<since>`, set `"complete": false`.
+- Notion has no time filter, so there is one paged pass per run, not one query per window. Bucket items into per-window buckets by last-edited date. Within a window, skip items newer than the window's end and stop at the window's start.
+- **Backfill (ascending):** write one batch per window, oldest window first. A window is `"complete": true` only once paging has moved past its end. On truncation, the current and all later windows are `"complete": false` or not written.
+- **Incremental (descending):** if the run reaches `<since>` without truncation, write the batches (oldest window first), all `"complete": true`. If any truncation happens in the run, every batch written in this run is `"complete": false`, so the cursor does not move and the next run retries; report the source as `partial`.
+- Invariant, in both modes: never write a `complete:true` batch newer than any window that was not fully fetched in the same run. (Ingest advances the cursor to each complete batch's newest `updated_at` with no gap awareness, so a newer complete batch would hide the unfetched older window for good.)
 - Honour rate-limit delays.
 
 ## Mapping
