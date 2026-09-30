@@ -40,7 +40,12 @@ async function checkWrite(input, cwd) {
 }
 
 // Scope note: this is defense in depth, not a sandbox. Indirection such as `alias g=git` or `$G add`
-// is out of scope; `.gitignore` and the pre-commit hook remain the backstops.
+// is out of scope; `.gitignore` and the pre-commit hook remain the backstops. Likewise out of scope:
+// variable indirection such as `e=ev; ${e}idence` or `G=git; $G add`.
+//
+// Every Bash check runs on a normalized command (quotes and backslashes removed, whitespace
+// collapsed) so quote-splitting like `g""it` or `"core.worktree"` cannot hide a name; the raw form
+// is checked as well.
 //
 // Allow-list for git staging. A `git add`/`stage` or `commit -a` is denied unless it is provably
 // harmless; over-blocking is acceptable. See the conditions in checkGit.
@@ -111,9 +116,36 @@ function checkGit(tokens, gi, ctx) {
   }
 }
 
+const normalize = (c) => c.replace(/["'\\]/g, '').replace(/\s+/g, ' ').trim();
+
+// A glob first segment (e*, d?ta, [d]ata) that could expand to `data`.
+const globMatchesData = (seg) => {
+  if (!/[*?[]/.test(seg)) return false;
+  try {
+    const re = seg.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+    return new RegExp(`^${re}$`, 'i').test('data');
+  } catch { return true; }
+};
+
+function checkCd(tokens, cwd) {
+  tokens.forEach((raw, idx) => {
+    const tok = raw.replace(OPENERS, '');
+    if (tok !== 'cd' && tok !== 'pushd') return;
+    const target = tokens.slice(idx + 1).find((t) => !t.startsWith('-'));
+    if (target === undefined) return;
+    const t = target.replace(CLOSERS, '').toLowerCase();
+    const p = posix.normalize(t.replace(/\\/g, '/')).replace(/\/+$/, '');
+    const first = p.split('/')[0];
+    if (p === 'data' || p.startsWith('data/') || globMatchesData(first) || relToData(t, cwd) !== null || relToData(t, repoRoot()) !== null) {
+      deny('cd/pushd into the data directory is denied.');
+    }
+  });
+}
+
 function checkBash(input, cwd) {
   const command = input.command;
   if (typeof command !== 'string') return;
+  const normalized = normalize(command);
 
   // Shell writes into evidence/ are denied; only the plain ingest command may mention it.
   const INGEST = /^\s*(?:\S*node(?:\.exe)?\s+)?\S*scripts\/ingest\.mjs\s+[\w./:-]+\s*$/i;
@@ -130,17 +162,20 @@ function checkBash(input, cwd) {
       deny('data/evidence/ is written only by scripts/ingest.mjs.');
     }
   }
-  if (/\bGIT_(?:DIR|WORK_TREE|INDEX_FILE|CONFIG\w*)\s*=/.test(command)) {
+  if (/\bGIT_(?:DIR|WORK_TREE|INDEX_FILE|CONFIG\w*)\s*=/.test(normalized)) {
     deny('setting GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE or GIT_CONFIG* is denied.');
   }
 
-  const ctx = { cdSeen: false, xargs: /\bxargs\b/.test(command), cwd };
-  for (const tokens of splitSegments(command)) {
-    tokens.forEach((raw, idx) => {
-      const tok = raw.replace(OPENERS, '');
-      if (tok === 'cd' || tok === 'pushd') ctx.cdSeen = true;
-      if (['git', 'git.exe'].includes(gitBasename(tok))) checkGit(tokens, idx, ctx);
-    });
+  const ctx = { cdSeen: false, xargs: /\bxargs\b/.test(normalized), cwd };
+  for (const form of new Set([normalized, command])) {
+    for (const tokens of splitSegments(form)) {
+      checkCd(tokens, cwd);
+      tokens.forEach((raw, idx) => {
+        const tok = raw.replace(OPENERS, '');
+        if (tok === 'cd' || tok === 'pushd') ctx.cdSeen = true;
+        if (['git', 'git.exe'].includes(gitBasename(tok))) checkGit(tokens, idx, ctx);
+      });
+    }
   }
 }
 

@@ -133,3 +133,21 @@ describe('guard robustness', () => {
     expect(run({ tool_name: 'Read', tool_input: { file_path: join(home, 'evidence', 'x') } }).status).toBe(0);
   });
 });
+
+describe('guard Bash round 4 (normalize before checks)', () => {
+  const bash = (command) => run({ tool_name: 'Bash', tool_input: { command } }).status;
+  it.each([
+    'GIT_WORK""_TREE=data git add x', '"GIT_WORK_TREE"=data git add x', 'export GIT_WORK""_TREE=data; git add x',
+    'git config "alias.x" "!git add -A"', "git config 'core.worktree' /x", 'git config --replace-all "core.hooksPath" /x',
+    '"git" add -A', "'git' add -A", 'g""it add -A', 'git "add" -A', 'git ad"d" .',
+    'cd data && echo > e*/x', 'cd data; echo > ev?dence/x', 'cd data && echo > [e]vidence/x', 'cd data && tee e*/y',
+    'cd data && cd e* && echo > x', 'cd "data" && ls', "cd 'Data/' && ls", 'cd ./data/inbox', 'pushd data', 'cd d"ata"',
+    'ls && cd d\\ata',
+  ])('denies %s', (c) => expect(bash(c)).toBe(2));
+  it('denies cd to an absolute path inside the data root', () => expect(bash(`cd ${join(home, 'inbox')}`)).toBe(2));
+  it.each([
+    'git add src/a.mjs', 'git add test/x.test.mjs docs/y.md', 'git commit -m "msg"', 'git commit -m "fix it\'s quoted"',
+    'git status', 'git diff', 'git log', 'git rm --cached src/a.mjs', 'node scripts/ingest.mjs data/inbox/b.json',
+    'cd src && ls', 'cd /tmp',
+  ])('allows %s', (c) => expect(bash(c)).toBe(0));
+});
