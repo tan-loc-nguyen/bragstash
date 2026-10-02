@@ -70,7 +70,7 @@ Owned by Phase 0. Changes go through the orchestrator.
 - `run-scheduled.mjs` calls `begin` and `end` around the headless session. The collect skill, in `--scheduled` mode, never calls `begin`/`end` and reports with `source current …`.
 
 **State files** (under `dataRoot()/state/`):
-- **`cursors.json`:** `{ "<source>|<scope>": { "high_watermark": ISO, "backfill": { "next_window_to": ISO|null } } }`
+- **`cursors.json`:** `{ "<source>|<scope>": { "high_watermark": ISO, "covered_to": ISO|null, "backfill": { "next_window_to": ISO|null } } }`
 - **`runs.log`** (JSONL): an append-only event log, one event per line, so parallel `runs source` calls cannot lose updates. Events:
   - `{event:"begin", run:{run_id, mode, started, finished:null, per_source:{}, acknowledged:false}}`
   - `{event:"skipped", run:{...as begin, plus skipped:"locked", finished set, acknowledged:true}}`

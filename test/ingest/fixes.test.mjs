@@ -141,7 +141,7 @@ describe('cursor and rejected records', () => {
     const good = record({ n: 1, updated_at: '2025-11-10T00:00:00Z' });
     const bad = record({ n: 2, updated_at: '2025-11-05T00:00:00Z', dimensions: ['nope'] });
     const s = await ingestBatch(await writeBatch(home, 'a.json', batch([good, bad])), { scan: cleanScan });
-    expect(s.cursor).toEqual({ advanced: true, high_watermark: '2025-11-04T23:59:59.999Z' });
+    expect(s.cursor).toEqual({ advanced: true, high_watermark: '2025-11-04T23:59:59.999Z', covered_to: '2025-11-04T23:59:59.999Z' });
   });
   it('does not advance when a rejected record has no parseable updated_at', async () => {
     const good = record({ n: 1, updated_at: '2025-11-10T00:00:00Z' });

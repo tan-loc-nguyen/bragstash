@@ -4,12 +4,12 @@ import { dataPath } from './paths.mjs';
 import { readJson, writeJsonAtomic } from './fsx.mjs';
 import { validateBatch, validateRecord, validateUpdate, withDefaults } from './schema.mjs';
 import { fileNameForId } from './ids.mjs';
-import { loadRubric } from './config.mjs';
+import { loadRubric, loadProfile } from './config.mjs';
 import { readRecord, listRecords } from './evidence-read.mjs';
 import { scanText } from './secrets.mjs';
 import { mergeRecord, applyUpdate } from './merge.mjs';
 import { applyRules } from './tag-rules.mjs';
-import { loadCursors, saveCursors, advance } from './cursors.mjs';
+import { loadCursors, saveCursors, advance, advanceCovered, isContiguous } from './cursors.mjs';
 import { writeRecord } from './evidence-write.mjs';
 
 const union = (a = [], b = []) => [...new Set([...a, ...b])];
@@ -131,10 +131,11 @@ async function ingestRecords(batch, rubric, scan, now, out) {
     out[change] += 1;
     if (!maxUpdated || Date.parse(record.updated_at) > Date.parse(maxUpdated)) maxUpdated = record.updated_at;
   }
-  if (blocked) return null;
+  if (blocked) return { maxUpdated: null, cap: null, blocked: true };
   // Never skip past a rejected record: stop 1 ms before the oldest one so it is fetched again.
-  if (minRejected !== null && maxUpdated && Date.parse(maxUpdated) >= minRejected) return new Date(minRejected - 1).toISOString();
-  return maxUpdated;
+  const cap = minRejected !== null ? minRejected - 1 : null;
+  if (cap !== null && maxUpdated && Date.parse(maxUpdated) >= minRejected) maxUpdated = new Date(cap).toISOString();
+  return { maxUpdated, cap, blocked: false };
 }
 
 async function ingestUpdates(batch, rubric, scan, now, out) {
@@ -188,22 +189,33 @@ export async function ingestBatch(batchPath, { scan = scanText, now = () => new 
     cursor: { advanced: false, high_watermark: null },
   };
 
-  let maxUpdated = null;
-  if (batch.op === 'records') maxUpdated = await ingestRecords(batch, rubric, scan, now, out);
+  let res = { maxUpdated: null, cap: null, blocked: false };
+  if (batch.op === 'records') res = await ingestRecords(batch, rubric, scan, now, out);
   else await ingestUpdates(batch, rubric, scan, now, out);
 
   let cursors = await loadCursors();
   const key = `${batch.source}|${batch.scope}`;
   const before = cursors[key]?.high_watermark ?? null;
-  if (batch.complete && maxUpdated) {
-    const next = advance(cursors, batch.source, batch.scope, maxUpdated);
-    if (next !== cursors) {
-      await saveCursors(next);
-      cursors = next;
-      out.cursor.advanced = true;
+  // Only a contiguous, complete records batch may move the cursor. A window that starts after the covered
+  // range would hide the unfetched range for good, so it advances nothing.
+  if (batch.complete && batch.op === 'records' && !res.blocked) {
+    const collectFrom = (await loadProfile()).collect_from;
+    if (!isContiguous(cursors[key], batch.window.from, collectFrom)) {
+      out.cursor.gap = true;
+    } else {
+      const to = Date.parse(batch.window.to);
+      const coveredTo = new Date(res.cap === null ? to : Math.min(to, res.cap)).toISOString();
+      let next = advanceCovered(cursors, batch.source, batch.scope, coveredTo);
+      next = advance(next, batch.source, batch.scope, res.maxUpdated);
+      if (next !== cursors) {
+        await saveCursors(next);
+        cursors = next;
+        out.cursor.advanced = true;
+      }
     }
   }
   out.cursor.high_watermark = cursors[key]?.high_watermark ?? before;
+  out.cursor.covered_to = cursors[key]?.covered_to ?? null;
 
   // Keep only the summary: the original batch may hold unredacted text and raw fields of rejected records.
   const safe = await scrubSummary(out, scan);

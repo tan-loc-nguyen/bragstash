@@ -90,7 +90,7 @@ describe('ingestBatch', () => {
   it('complete:true advances to the newest ingested updated_at, never to now', async () => {
     const recs = [record({ n: 1, updated_at: '2025-11-04T09:12:00Z' }), record({ n: 2, updated_at: '2025-11-10T09:00:00+07:00' })];
     const s = await ingestBatch(await writeBatch(home, 'a.json', batch(recs)), { scan: cleanScan, now: () => new Date('2030-01-01T00:00:00Z') });
-    expect(s.cursor).toEqual({ advanced: true, high_watermark: '2025-11-10T02:00:00.000Z' });
+    expect(s.cursor).toEqual({ advanced: true, high_watermark: '2025-11-10T02:00:00.000Z', covered_to: '2025-11-30T00:00:00.000Z' });
     const cursors = JSON.parse(await fs.readFile(join(home, 'state', 'cursors.json'), 'utf8'));
     expect(cursors['github|northwind/api'].high_watermark).toBe('2025-11-10T02:00:00.000Z');
   });

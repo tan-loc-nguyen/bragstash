@@ -20,7 +20,7 @@ Then fetch matching pages and read their comments in the session. Never copy raw
 - Notion has no time filter, so there is one paged pass per run, not one query per window. Bucket items into per-window buckets by last-edited date. Within a window, skip items newer than the window's end and stop at the window's start.
 - **Backfill (ascending):** write one batch per window, oldest window first. A window is `"complete": true` only once paging has moved past its end. On truncation, the current and all later windows are `"complete": false` or not written.
 - **Incremental (descending):** if the run reaches `<since>` without truncation, write the batches (oldest window first), all `"complete": true`. If any truncation happens in the run, every batch written in this run is `"complete": false`, so the cursor does not move and the next run retries; report the source as `partial`.
-- Invariant, in both modes: never write a `complete:true` batch newer than any window that was not fully fetched in the same run. (Ingest advances the cursor to each complete batch's newest `updated_at` with no gap awareness, so a newer complete batch would hide the unfetched older window for good.)
+- Invariant, in both modes: never write a `complete:true` batch newer than any window that was not fully fetched in the same run. (Ingest refuses a complete batch that does not start at `covered_to`, so this is also enforced in code.) If an incremental run truncates, the next run switches to ascending mode from `covered_to`, so a large backlog still makes progress.
 - Honour rate-limit delays.
 
 ## Mapping

@@ -14,6 +14,27 @@ export function sinceFor(cursors, source, scope, collectFrom, overlapDays = 3) {
   return new Date(Date.parse(entry.high_watermark) - overlapDays * DAY_MS).toISOString();
 }
 
+const toMs = (v) => (v instanceof Date ? v.getTime() : Date.parse(v));
+
+// A window may advance coverage only if it starts at or before the end of what is already covered
+// (covered_to, or collect_from on a first run). Dates are YYYY-MM-DD at 00:00Z.
+export function isContiguous(entry, windowFrom, collectFrom) {
+  const start = toMs(entry?.covered_to ?? collectFrom);
+  return !Number.isNaN(start) && Date.parse(windowFrom) <= start;
+}
+
+// Returns a new cursors object with covered_to moved forward, never backwards.
+export function advanceCovered(cursors, source, scope, coveredTo) {
+  const k = key(source, scope);
+  const entry = cursors[k];
+  const incoming = Date.parse(coveredTo);
+  if (Number.isNaN(incoming)) return cursors;
+  if (entry?.covered_to && Date.parse(entry.covered_to) >= incoming) return cursors;
+  return { ...cursors, [k]: { backfill: { next_window_to: null }, ...entry, covered_to: new Date(incoming).toISOString() } };
+}
+
+export const coveredFor = (cursors, source, scope) => cursors[key(source, scope)]?.covered_to ?? null;
+
 // Returns a new cursors object. Compares instants, so offsets don't matter, and never moves backwards.
 export function advance(cursors, source, scope, maxUpdatedAt) {
   if (!maxUpdatedAt) return cursors;

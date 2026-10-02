@@ -11,8 +11,8 @@ const collector = fs.readFileSync(join(root, 'agents', 'collector.md'), 'utf8');
 const INVARIANT = 'never write a `complete:true` batch newer than any window that was not fully fetched in the same run';
 
 const example = JSON.parse(fs.readFileSync(join(root, 'examples', 'batches', 'notion.json'), 'utf8'));
-const mk = (n, updated, complete) => ({
-  ...example, complete,
+const mk = (n, updated, complete, window) => ({
+  ...example, complete, window,
   records: [{ ...example.records[0], id: `notion:pricing-wiki/page-${n}`, updated_at: updated, date: updated.slice(0, 10) }],
 });
 
@@ -29,19 +29,21 @@ async function run(batches) {
     await ingestBatch(f);
   }
   const p = join(home, 'state', 'cursors.json');
-  return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8'))['notion|Pricing wiki']?.high_watermark ?? null : null;
+  return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8'))['notion|Pricing wiki'] ?? null : null;
 }
 
-describe('cursor never passes an unfetched window', () => {
-  const older = '2025-10-05T00:00:00Z';
-  const newer = '2025-11-20T00:00:00Z';
-  it('why the rule matters: older incomplete + newer complete moves the cursor past the gap', async () => {
-    const wm = await run([mk(1, older, false), mk(2, newer, true)]);
-    expect(Date.parse(wm)).toBeGreaterThan(Date.parse(older));
+// examples/profile.yml has collect_from 2025-06-01.
+const W1 = { from: '2025-06-01T00:00:00Z', to: '2025-09-01T00:00:00Z' };
+const W2 = { from: '2025-09-01T00:00:00Z', to: '2025-11-30T00:00:00Z' };
+
+describe('ingest enforces coverage-contiguous cursors', () => {
+  it('older complete:false + newer complete:true does not move the cursor', async () => {
+    const entry = await run([mk(1, '2025-07-05T00:00:00Z', false, W1), mk(2, '2025-11-20T00:00:00Z', true, W2)]);
+    expect(entry).toBeNull();
   });
-  it('the rule: every batch of a truncated run is complete:false, so the cursor does not move', async () => {
-    const wm = await run([mk(1, older, false), mk(2, newer, false)]);
-    expect(wm).toBeNull();
+  it('contiguous complete windows advance covered_to', async () => {
+    const entry = await run([mk(1, '2025-07-05T00:00:00Z', true, W1), mk(2, '2025-11-20T00:00:00Z', true, W2)]);
+    expect(entry.covered_to).toBe('2025-11-30T00:00:00.000Z');
   });
 });
 
