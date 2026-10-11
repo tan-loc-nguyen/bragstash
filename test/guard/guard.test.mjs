@@ -151,3 +151,16 @@ describe('guard Bash round 4 (normalize before checks)', () => {
     'cd src && ls', 'cd /tmp',
   ])('allows %s', (c) => expect(bash(c)).toBe(0));
 });
+
+describe('guard Bash round 5 (cd segments, globbed data paths)', () => {
+  const bash = (command) => run({ tool_name: 'Bash', tool_input: { command } }).status;
+  it.each([
+    'cd src && cd ../data && echo > e*/x', 'cd src && cd ../data', 'cd scripts; cd ../data; tee e*/y',
+    'cd ../Data', 'cd a/DATA/b', 'cd src/d?ta', 'cd ~', 'cd ~/x', 'pushd ../data', 'cd src && cd ../[d]ata',
+    'echo x > d?ta/e*/y', 'echo x > d*/ev?dence/y', 'tee [d]ata/[e]vidence/z', 'echo x > d?ta\\e*\\y', 'cp a "d?ta/e*/"',
+  ])('denies %s', (c) => expect(bash(c)).toBe(2));
+  it.each([
+    'cd src && cd .. && ls', 'cd /tmp', 'cd $HOME', 'cd src && ls', 'ls data/inbox', 'node scripts/ingest.mjs data/inbox/b.json',
+    'git add src/a.mjs', 'git commit -m "msg"',
+  ])('allows %s', (c) => expect(bash(c)).toBe(0));
+});

@@ -41,7 +41,8 @@ async function checkWrite(input, cwd) {
 
 // Scope note: this is defense in depth, not a sandbox. Indirection such as `alias g=git` or `$G add`
 // is out of scope; `.gitignore` and the pre-commit hook remain the backstops. Likewise out of scope:
-// variable indirection such as `e=ev; ${e}idence` or `G=git; $G add`.
+// variable and command indirection: `e=ev; ${e}idence`, `G=git; $G add`, `$PWD`, `$(pwd)`,
+// backtick substitution and brace expansion.
 //
 // Every Bash check runs on a normalized command (quotes and backslashes removed, whitespace
 // collapsed) so quote-splitting like `g""it` or `"core.worktree"` cannot hide a name; the raw form
@@ -118,27 +119,37 @@ function checkGit(tokens, gi, ctx) {
 
 const normalize = (c) => c.replace(/["'\\]/g, '').replace(/\s+/g, ' ').trim();
 
-// A glob first segment (e*, d?ta, [d]ata) that could expand to `data`.
-const globMatchesData = (seg) => {
+// Can this path segment (possibly a glob: * ? [..]) match the literal word?
+const globMatches = (seg, word) => {
+  if (seg.toLowerCase() === word) return true;
   if (!/[*?[]/.test(seg)) return false;
   try {
     const re = seg.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-    return new RegExp(`^${re}$`, 'i').test('data');
+    return new RegExp(`^${re}$`, 'i').test(word);
   } catch { return true; }
 };
 
+// Any `cd`/`pushd` target with a `data` segment (or a glob that can match it) at any position, or
+// starting with `~`, is denied. Chained relative cds (`cd src && cd ../data`) are covered because
+// the segment test does not depend on the starting directory.
 function checkCd(tokens, cwd) {
   tokens.forEach((raw, idx) => {
     const tok = raw.replace(OPENERS, '');
     if (tok !== 'cd' && tok !== 'pushd') return;
     const target = tokens.slice(idx + 1).find((t) => !t.startsWith('-'));
     if (target === undefined) return;
-    const t = target.replace(CLOSERS, '').toLowerCase();
-    const p = posix.normalize(t.replace(/\\/g, '/')).replace(/\/+$/, '');
-    const first = p.split('/')[0];
-    if (p === 'data' || p.startsWith('data/') || globMatchesData(first) || relToData(t, cwd) !== null || relToData(t, repoRoot()) !== null) {
+    const t = target.replace(CLOSERS, '').replace(/\\/g, '/');
+    if (t.startsWith('~') || t.split('/').some((seg) => globMatches(seg, 'data')) || relToData(t, cwd) !== null || relToData(t, repoRoot()) !== null) {
       deny('cd/pushd into the data directory is denied.');
     }
+  });
+}
+
+// A token with a segment that can match `data` followed by one that can match `evidence`.
+function globbedEvidence(text) {
+  return text.split(' ').some((tok) => {
+    const segs = tok.split(/[/\\]/);
+    return segs.some((seg, i) => i + 1 < segs.length && globMatches(seg, 'data') && globMatches(segs[i + 1], 'evidence'));
   });
 }
 
@@ -160,6 +171,9 @@ function checkBash(input, cwd) {
       (cwd && inside(cwd, resolve(dataRoot(), 'evidence')))
     ) {
       deny('data/evidence/ is written only by scripts/ingest.mjs.');
+    }
+    if (globbedEvidence(normalized) || globbedEvidence(command.replace(/["']/g, '').replace(/\s+/g, ' '))) {
+      deny('data/evidence/ is written only by scripts/ingest.mjs (globbed path).');
     }
   }
   if (/\bGIT_(?:DIR|WORK_TREE|INDEX_FILE|CONFIG\w*)\s*=/.test(normalized)) {
