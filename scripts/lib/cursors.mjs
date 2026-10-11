@@ -19,7 +19,7 @@ const toMs = (v) => (v instanceof Date ? v.getTime() : Date.parse(v));
 // A window may advance coverage only if it starts at or before the end of what is already covered
 // (covered_to, or collect_from on a first run). Dates are YYYY-MM-DD at 00:00Z.
 export function isContiguous(entry, windowFrom, collectFrom) {
-  const start = toMs(entry?.covered_to ?? collectFrom);
+  const start = toMs(entry?.covered_to ?? entry?.high_watermark ?? collectFrom);
   return !Number.isNaN(start) && Date.parse(windowFrom) <= start;
 }
 
@@ -33,7 +33,11 @@ export function advanceCovered(cursors, source, scope, coveredTo) {
   return { ...cursors, [k]: { backfill: { next_window_to: null }, ...entry, covered_to: new Date(incoming).toISOString() } };
 }
 
-export const coveredFor = (cursors, source, scope) => cursors[key(source, scope)]?.covered_to ?? null;
+// Legacy entries (high_watermark, no covered_to) count as covered up to their high_watermark.
+export const coveredFor = (cursors, source, scope) => {
+  const e = cursors[key(source, scope)];
+  return e?.covered_to ?? e?.high_watermark ?? null;
+};
 
 // Returns a new cursors object. Compares instants, so offsets don't matter, and never moves backwards.
 export function advance(cursors, source, scope, maxUpdatedAt) {

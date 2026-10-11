@@ -24,7 +24,7 @@ For each hit, open the item (read the pull request or issue, its reviews and its
 
 - Search returns at most 1,000 results per query, and pages are small. Page until a page is empty.
 - If a query reaches 1,000 results, or the connector says results are truncated, split the range into smaller `updated:<from>..<to>` windows (halve it until each window is under the cap) and run each window.
-- If you cannot get a complete answer for a window, write what you have with `"complete": false` in the batch. The cursor must not advance past a truncated fetch; the 3-day overlap makes the next run pick the rest up.
+- If you cannot get a complete answer for a window, write what you have with `"complete": false` in the batch. The cursor must not advance past a truncated fetch; the next run resumes from `covered_to`.
 - Honour rate-limit delays, then continue. A permission error on a repo stops that source: return `NEEDS_USER source=github reason=blocked detail=<repo>`. The parent decides whether to retry or skip.
 
 ## Mapping

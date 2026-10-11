@@ -92,4 +92,20 @@ describe('coverage-contiguous cursor', () => {
     await send([rec(1, '2025-02-10')], { window: W1 });
     expect(since()).toMatchObject({ since: '2025-02-07T00:00:00.000Z', covered_to: '2025-04-01T00:00:00.000Z' });
   });
+
+  it('legacy entry (high_watermark, no covered_to) treats covered_to as high_watermark', async () => {
+    await fs.mkdir(join(home, 'state'), { recursive: true });
+    await fs.writeFile(join(home, 'state', 'cursors.json'), JSON.stringify({ 'github|northwind/api': { high_watermark: '2025-04-01T00:00:00.000Z', backfill: { next_window_to: null } } }));
+    const s = await send([rec(2, '2025-05-10')], { window: W2 });
+    expect(s.cursor).toMatchObject({ advanced: true, covered_to: '2025-07-01T00:00:00.000Z' });
+    const since = JSON.parse(spawnSync(process.execPath, [join(root, 'scripts', 'cursor.mjs'), 'since', 'github', 'northwind/api'], { encoding: 'utf8', env: { ...process.env, BRAGSTASH_HOME: home } }).stdout);
+    expect(since.covered_to).toBe('2025-07-01T00:00:00.000Z');
+  });
+
+  it('legacy entry still refuses a real gap', async () => {
+    await fs.mkdir(join(home, 'state'), { recursive: true });
+    await fs.writeFile(join(home, 'state', 'cursors.json'), JSON.stringify({ 'github|northwind/api': { high_watermark: '2025-04-01T00:00:00.000Z', backfill: { next_window_to: null } } }));
+    const s = await send([rec(3, '2025-08-10')], { window: W3 });
+    expect(s.cursor).toMatchObject({ advanced: false, gap: true });
+  });
 });
