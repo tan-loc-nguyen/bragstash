@@ -18,6 +18,14 @@ Arguments: an optional source name (collect just that source) and the optional f
 - **Secrets.** If you see a credential, leave it out of the record. Never copy it anywhere.
 - **Do not hardcode tool names.** List the connector's tools and pick the one that offers the capability the guide names.
 
+## Run every command from the repo root
+
+Run every `node scripts/...` command from the repo root (the plugin directory), never from another directory.
+
+## The clock
+
+Never guess the time and never call `date` (a scheduled run is not allowed to). Run `node scripts/cursor.mjs now`: it prints `{"now": "<ISO>"}`. Use that value for every `window.to`, every `collected_at` and the timestamp in each batch file name. Call it once per window (not once per run), so a long run never writes a stale time.
+
 ## Modes
 
 - **Interactive** (default): you may ask the user questions, and you own the run (`begin` and `end`).
@@ -56,21 +64,21 @@ For each source:
 
 Skipping means: `node scripts/runs.mjs source <run_id|current> <source> --status skipped --error "<reason>"` and move to the next source. Use `current` in `--scheduled` mode and the real `run_id` otherwise. Never prompt in `--scheduled` mode.
 
-**b. Cursor.** For each scope: `node scripts/cursor.mjs since <source> <scope>`. It prints `{source, scope, since, covered_to}`. `since` already includes the 3-day overlap, or is `collect_from` on a first run. `covered_to` is the end of the last contiguously, fully fetched window (or `null`); it is where the next window starts.
+**b. Cursor.** For each scope: `node scripts/cursor.mjs since <source> <scope>`. It prints `{source, scope, since, covered_to}`. `since` is always a full ISO timestamp. It already includes the 3-day overlap, or is `<collect_from>T00:00:00Z` on a first run. `covered_to` is the end of the last contiguously, fully fetched window (or `null`); it is where the next window starts.
 
-**c. Fetch.** Follow the source guide's "Find my activity" and "Caps and windowing". Only the user's own activity: authored, reviewed, commented, assigned, mentioned. Praise comes from other people's messages that mention the user. Split large ranges into date windows so no query exceeds the connector's cap. The first window starts at `covered_to`, or at `collect_from` when `covered_to` is `null`; each next window starts where the previous one ended (`window.from` = the previous `window.to`). Walk the windows **oldest first**, and write each window as its own batch (steps e to h per window). The coverage cursor then advances window by window, so an interrupted run resumes from the last finished window. After any truncated window, stop that source for this run: ingest refuses any later window as a gap.
+**c. Fetch.** Follow the source guide's "Find my activity" and "Caps and windowing". Only the user's own activity: authored, reviewed, commented, assigned, mentioned. Praise comes from other people's messages that mention the user. Split large ranges into date windows so no query exceeds the connector's cap. The first window's `window.from` is `covered_to` when it is set, else `<collect_from>T00:00:00Z` (exactly that form). `window.from` is never later than `covered_to`. Your queries may start earlier, at `since` (the overlap), but `window.from` stays at `covered_to`. Each next window starts where the previous one ended (`window.from` = the previous `window.to`). Walk the windows **oldest first**, and write each window as its own batch (steps e to h per window). The coverage cursor then advances window by window, so an interrupted run resumes from the last finished window. After any truncated window, stop that source for this run: ingest refuses any later window as a gap.
 
-**d. Aggregate.** Open each item in the session, then write one record per item as the guide's Mapping table says. Required fields: `id`, `source`, `scope`, `kind`, `role`, `title`, `url`, `date` (YYYY-MM-DD), `updated_at` (ISO, keep the connector's offset), `employer` (from the profile), `summary` (at most 400 chars), `dimensions` (use `[]`; rule tagging fills them), `collected_at` (now, ISO), `agent` (`claude-code`) and `connector`. Add `impact` (at most 400), `related_keys`, `participants`, `content_hash` and, for praise, `praise: {from, from_role, quote}` when you have them. `title` is the item's own title, or a short topic you write, at most 300 characters; never body, message or comment text. `praise.quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself. Use only these fields; any other field makes `ingest` reject the record. If an item's `content_hash` is unchanged from the stored record, skip re-summarising it.
+**d. Aggregate.** Open each item in the session, then write one record per item as the guide's Mapping table says. Required fields: `id`, `source`, `scope`, `kind`, `role`, `title`, `url`, `date` (YYYY-MM-DD), `updated_at` (ISO, keep the connector's offset), `employer` (from the profile), `summary` (at most 400 chars), `dimensions` (use `[]`; rule tagging fills them), `collected_at` (the `now` value from `cursor.mjs now`), `agent` (`claude-code`) and `connector`. Add `impact` (at most 400), `related_keys`, `participants`, `content_hash` and, for praise, `praise: {from, from_role, quote}` when you have them. `title` is the item's own title, or a short topic you write, at most 300 characters; never body, message or comment text. `praise.quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself. Use only these fields; any other field makes `ingest` reject the record. If an item's `content_hash` is unchanged from the stored record, skip re-summarising it.
 
 **e. Truncation.** If the connector reported truncated or incomplete results, or you could not read the whole window, set `"complete": false` in that window's batch. `complete` is `true` only if that window's fetch was not truncated. Nothing advances when `complete` is false, so the next run restarts at `covered_to`; never claim `true` for a window you could not read in full.
 
-**f. Stage.** Write the batch to `data/inbox/<source>-<scope-slug>-<window-from>-<timestamp>.json` (use the data root, which is `BRAGSTASH_HOME` if set). `<scope-slug>` is the scope lowercased with each run of `[^a-z0-9]+` replaced by `-`; `<window-from>` is the window start date (`YYYY-MM-DD`); `<timestamp>` is the ISO time with milliseconds, with `:` replaced by `-` so it is a valid filename. Shape:
+**f. Stage.** Write the batch to `data/inbox/<source>-<scope-slug>-<window-from>-<timestamp>.json` (use the data root, which is `BRAGSTASH_HOME` if set). `<scope-slug>` is the scope lowercased with each run of `[^a-z0-9]+` replaced by `-`; `<window-from>` is the window start date (`YYYY-MM-DD`); `<timestamp>` is the `now` value from `cursor.mjs now` (ISO, with milliseconds), with `:` replaced by `-` so it is a valid filename. Shape:
 
 ```json
 { "op": "records", "source": "github", "scope": "northwind/pricing-api",
   "connector": "<the profile's connector value>", "agent": "claude-code",
   "complete": true,
-  "window": { "from": "<since>", "to": "<now>" },
+  "window": { "from": "<covered_to, else <collect_from>T00:00:00Z>", "to": "<now from cursor.mjs now>" },
   "records": [ ... ] }
 ```
 
