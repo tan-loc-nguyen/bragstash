@@ -1,0 +1,36 @@
+{
+  "op": "records",
+  "source": "notion",
+  "scope": "Pricing wiki",
+  "connector": "mcp__notion",
+  "agent": "claude-code",
+  "complete": true,
+  "window": {
+    "from": "2025-10-01T00:00:00Z",
+    "to": "2025-11-30T00:00:00Z"
+  },
+  "records": [
+    {
+      "source": "notion",
+      "scope": "Pricing wiki",
+      "employer": "northwind",
+      "dimensions": [],
+      "collected_at": "2025-11-30T08:00:00Z",
+      "agent": "claude-code",
+      "connector": "mcp__notion",
+      "id": "notion:pricing-wiki/rounding-rules",
+      "kind": "doc",
+      "role": "author",
+      "title": "Rounding rules decision record",
+      "url": "https://www.notion.so/northwind/rounding-rules",
+      "date": "2025-10-10",
+      "updated_at": "2025-10-18T16:40:00Z",
+      "summary": "Documented the options for rounding bundle totals, the tradeoffs, and why per-line rounding was chosen.",
+      "impact": "Gave finance and engineering one agreed rule to point to.",
+      "related_keys": [
+        "PRICE-118"
+      ],
+      "content_hash": "sha-e1"
+    }
+  ]
+}

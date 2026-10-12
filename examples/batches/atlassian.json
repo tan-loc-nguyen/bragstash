@@ -1,0 +1,36 @@
+{
+  "op": "records",
+  "source": "jira",
+  "scope": "PRICE",
+  "connector": "mcp__atlassian",
+  "agent": "claude-code",
+  "complete": true,
+  "window": {
+    "from": "2025-10-01T00:00:00Z",
+    "to": "2025-11-30T00:00:00Z"
+  },
+  "records": [
+    {
+      "source": "jira",
+      "scope": "PRICE",
+      "employer": "northwind",
+      "dimensions": [],
+      "collected_at": "2025-11-30T08:00:00Z",
+      "agent": "claude-code",
+      "connector": "mcp__atlassian",
+      "id": "jira:PRICE-118",
+      "kind": "issue",
+      "role": "contributor",
+      "title": "Cart and invoice totals disagree for bundles",
+      "url": "https://northwind.atlassian.net/browse/PRICE-118",
+      "date": "2025-10-05",
+      "updated_at": "2025-10-14T10:00:00Z",
+      "summary": "Traced the mismatch to duplicated rounding rules and proposed the shared pricing contract as the fix.",
+      "impact": "Closed a recurring finance escalation about bundle totals.",
+      "related_keys": [
+        "github:northwind/pricing-api#42"
+      ],
+      "content_hash": "sha-b1"
+    }
+  ]
+}

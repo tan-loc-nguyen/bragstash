@@ -50,8 +50,8 @@ Owned by Phase 0. Changes go through the orchestrator.
 
 | Command | stdout |
 |---|---|
-| `node scripts/ingest.mjs <batch>` | `{batch, op, source, scope, new, updated, unchanged, rejected:[{index,id,errors}], redactions, quarantined:[id], cursor:{advanced, high_watermark}}` |
-| `node scripts/cursor.mjs since <source> <scope>` | `{source, scope, since}` (ISO; `collect_from` if no cursor) |
+| `node scripts/ingest.mjs <batch>` | `{batch, op, source, scope, new, updated, unchanged, rejected:[{index,id,errors}], redactions, quarantined:[id], cursor:{advanced, high_watermark, covered_to, gap?}}` |
+| `node scripts/cursor.mjs since <source> <scope>` | `{source, scope, since, covered_to}` (`since` ISO, `collect_from` if no cursor; `covered_to` ISO or null) |
 | `node scripts/index.mjs` | `{records, by_dimension:{}, by_kind:{}}` (also writes `state/index.json`) |
 | `node scripts/tag.mjs` | `{retagged}` (re-applies rubric rules to all evidence, via the ingest code path) |
 | `node scripts/validate.mjs` | `{ok, errors:[{path, problems}], secret_findings, tracked_data_files:[]}` |
@@ -71,7 +71,7 @@ Owned by Phase 0. Changes go through the orchestrator.
 - `run-scheduled.mjs` calls `begin` and `end` around the headless session. The collect skill, in `--scheduled` mode, never calls `begin`/`end` and reports with `source current …`.
 
 **State files** (under `dataRoot()/state/`):
-- **`cursors.json`:** `{ "<source>|<scope>": { "high_watermark": ISO, "backfill": { "next_window_to": ISO|null } } }`
+- **`cursors.json`:** `{ "<source>|<scope>": { "high_watermark": ISO, "covered_to": ISO|null, "backfill": { "next_window_to": ISO|null } } }`
 - **`runs.log`** (JSONL): an append-only event log, one event per line, so parallel `runs source` calls cannot lose updates. Events:
   - `{event:"begin", run:{run_id, mode, started, finished:null, per_source:{}, acknowledged:false}}`
   - `{event:"skipped", run:{...as begin, plus skipped:"locked", finished set, acknowledged:true}}`

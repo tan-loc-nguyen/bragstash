@@ -66,7 +66,7 @@ export function batch(records, over = {}) {
     connector: 'mcp__github',
     agent: 'claude-code',
     complete: true,
-    window: { from: '2025-10-01T00:00:00Z', to: '2025-11-30T00:00:00Z' },
+    window: { from: '2025-01-01T00:00:00Z', to: '2025-11-30T00:00:00Z' },
     records,
     ...over,
   };

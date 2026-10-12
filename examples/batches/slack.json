@@ -1,0 +1,61 @@
+{
+  "op": "records",
+  "source": "slack",
+  "scope": "C04PRICING",
+  "connector": "mcp__slack",
+  "agent": "claude-code",
+  "complete": true,
+  "window": {
+    "from": "2025-10-01T00:00:00Z",
+    "to": "2025-11-30T00:00:00Z"
+  },
+  "records": [
+    {
+      "source": "slack",
+      "scope": "C04PRICING",
+      "employer": "northwind",
+      "dimensions": [],
+      "collected_at": "2025-11-30T08:00:00Z",
+      "agent": "claude-code",
+      "connector": "mcp__slack",
+      "id": "slack:C04PRICING/1760000000.000100",
+      "kind": "thread",
+      "role": "contributor",
+      "title": "Thread: bundle totals mismatch during the sale",
+      "url": "https://northwind.slack.com/archives/C04PRICING/p1760000000000100",
+      "date": "2025-10-09",
+      "updated_at": "2025-10-09T11:20:00Z",
+      "summary": "Helped support narrow a live totals mismatch to the rounding step and shared the workaround until the fix shipped.",
+      "related_keys": [
+        "PRICE-118"
+      ],
+      "content_hash": "sha-c1"
+    },
+    {
+      "source": "slack",
+      "scope": "C04PRICING",
+      "employer": "northwind",
+      "dimensions": [],
+      "collected_at": "2025-11-30T08:00:00Z",
+      "agent": "claude-code",
+      "connector": "mcp__slack",
+      "id": "slack:C04PRICING/1760500000.000200",
+      "kind": "praise",
+      "role": "recipient",
+      "title": "Thanks from support for the rounding fix",
+      "url": "https://northwind.slack.com/archives/C04PRICING/p1760500000000200",
+      "date": "2025-10-15",
+      "updated_at": "2025-10-15T08:05:00Z",
+      "summary": "Support lead thanked the user for the rounding fix after the sale weekend.",
+      "praise": {
+        "from": "Jordan Lee",
+        "from_role": "Support lead",
+        "quote": "The totals are finally right. Thank you."
+      },
+      "related_keys": [
+        "PRICE-118"
+      ],
+      "content_hash": "sha-c2"
+    }
+  ]
+}
