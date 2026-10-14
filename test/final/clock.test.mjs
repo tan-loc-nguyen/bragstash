@@ -35,3 +35,20 @@ describe('F12 collect runs from the repo root', () => {
     expect(read('skills', 'collect', 'SKILL.md')).toMatch(/run every `node scripts\/\.\.\.` command from the repo root/i);
   });
 });
+
+describe('F2/F3/F10 docs', () => {
+  const skill = read('skills', 'collect', 'SKILL.md');
+  it('the SKILL example no longer uses <since> as window.from', () => {
+    expect(skill).not.toMatch(/"from": "<since>"/);
+    expect(skill).toContain('<collect_from>T00:00:00Z');
+  });
+  it('the SKILL explains future_window and applicable', () => {
+    expect(skill).toContain('cursor.future_window');
+    expect(skill).toContain('cursor.applicable');
+  });
+  it('no guide says the first window starts at <since>', () => {
+    for (const f of fs.readdirSync(join(root, 'skills', 'collect', 'sources'))) {
+      expect(read('skills', 'collect', 'sources', f), f).not.toMatch(/first window starts at `<since>`/);
+    }
+  });
+});

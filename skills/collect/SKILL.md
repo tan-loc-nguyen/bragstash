@@ -87,6 +87,8 @@ See `examples/batches/<family>.json` for a valid batch per family.
 **g. Ingest.** `node scripts/ingest.mjs <batch-file>`. It prints `{new, updated, unchanged, rejected, redactions, quarantined, cursor}`, writes a scrubbed summary to `inbox/done/` and removes the original batch. Read the output:
 
 - `cursor.gap: true`: ingest refused to advance because the window did not start at `covered_to`. Tell the user in interactive mode, or report the source as `partial` in `--scheduled` mode, and stop that source.
+- `cursor.future_window: true`: the batch's `window.to` was more than 5 minutes ahead of the real clock, so nothing advanced. You used a guessed time: run `node scripts/cursor.mjs now`, fix `window.to`, and write the batch again.
+- `cursor.applicable: false`: not a fetch batch (manual log or past review); there is no cursor to advance. Nothing to do.
 - `rejected` (`[{index, id, errors}]`): the record broke the schema (a raw or volume field, an unknown field, an unknown dimension, an over-length text). Fix the record and write a new batch with only those records. Do not retry more than once. The cursor will not advance past a rejected record.
 - `quarantined` (ids): a secret was found where it cannot be redacted safely. Do not retry. Report these ids to the user.
 - `redactions`: how many secrets were replaced with `[REDACTED:<rule>]`. Report the count.

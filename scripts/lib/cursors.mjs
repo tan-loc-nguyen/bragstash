@@ -7,20 +7,27 @@ const key = (source, scope) => `${source}|${scope}`;
 export const loadCursors = () => readJson(dataPath('state', 'cursors.json'), {});
 export const saveCursors = (cursors) => writeJsonAtomic(dataPath('state', 'cursors.json'), cursors);
 
-// Where to start fetching: the high watermark minus the overlap, or collectFrom when there is no cursor.
+// Where to start fetching: the high watermark minus the overlap, or collectFrom (as a full ISO timestamp,
+// never a bare date) when there is no cursor.
 export function sinceFor(cursors, source, scope, collectFrom, overlapDays = 3) {
   const entry = cursors[key(source, scope)];
-  if (!entry?.high_watermark) return collectFrom;
+  if (!entry?.high_watermark) return `${String(collectFrom).slice(0, 10)}T00:00:00Z`;
   return new Date(Date.parse(entry.high_watermark) - overlapDays * DAY_MS).toISOString();
 }
 
 const toMs = (v) => (v instanceof Date ? v.getTime() : Date.parse(v));
 
-// A window may advance coverage only if it starts at or before the end of what is already covered
-// (covered_to, or collect_from on a first run). Dates are YYYY-MM-DD at 00:00Z.
+// A window may advance coverage only if it starts at or before the end of what is already covered.
+// With coverage that is an instant comparison. Without any, the first window is compared by calendar day:
+// its own calendar date (in whatever offset it is written) must not be after collect_from (YYYY-MM-DD).
 export function isContiguous(entry, windowFrom, collectFrom) {
-  const start = toMs(entry?.covered_to ?? entry?.high_watermark ?? collectFrom);
-  return !Number.isNaN(start) && Date.parse(windowFrom) <= start;
+  const covered = entry?.covered_to ?? entry?.high_watermark;
+  if (covered) {
+    const start = toMs(covered);
+    return !Number.isNaN(start) && Date.parse(windowFrom) <= start;
+  }
+  const day = String(windowFrom).slice(0, 10);
+  return /^\d{4}-\d\d-\d\d$/.test(day) && /^\d{4}-\d\d-\d\d/.test(String(collectFrom)) && day <= String(collectFrom).slice(0, 10);
 }
 
 // Returns a new cursors object with covered_to moved forward, never backwards.

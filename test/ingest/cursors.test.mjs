@@ -4,8 +4,8 @@ import { sinceFor, advance } from '../../scripts/lib/cursors.mjs';
 const cur = (hw) => ({ 'github|acme/api': { high_watermark: hw, backfill: { next_window_to: null } } });
 
 describe('cursors', () => {
-  it('no cursor gives collectFrom', () => {
-    expect(sinceFor({}, 'github', 'acme/api', '2025-01-01')).toBe('2025-01-01');
+  it('no cursor gives collectFrom as a full ISO timestamp', () => {
+    expect(sinceFor({}, 'github', 'acme/api', '2025-01-01')).toBe('2025-01-01T00:00:00Z');
   });
   it('a cursor gives high watermark minus 3 days', () => {
     expect(sinceFor(cur('2025-11-20T00:00:00Z'), 'github', 'acme/api', '2025-01-01')).toBe('2025-11-17T00:00:00.000Z');

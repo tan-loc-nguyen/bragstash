@@ -8,7 +8,7 @@ Query syntax is a starting point; verify against your connector's tool descripti
 
 Notion search cannot filter by time. So do not search for "since"; sort by last-edited time and page until you reach the boundary. Search (or query the scope's database) sorted by `last_edited_time`; the direction depends on the mode:
 
-- **Backfill** (no cursor yet, or `<since>` older than about 30 days): sort **ascending**. Page oldest-first from `collect_from`, bucket items into windows, and write one batch per window, oldest first.
+- **Backfill** (no cursor yet, or `<since>` older than about 30 days): sort **ascending**. Page oldest-first from `collect_from` (the first batch's `window.from` is `<collect_from>T00:00:00Z`), bucket items into windows, and write one batch per window, oldest first.
 - **Incremental** (`<since>` within about 30 days): sort **descending**. Page until an item's `last_edited_time` is before `<since>`, then stop.
 
 For each item in range, check whether the user created it, last edited it, was assigned it or was mentioned in it (created-by, last-edited-by, people properties, mentions).
