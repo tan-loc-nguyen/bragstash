@@ -3,16 +3,16 @@ import { pathToFileURL } from 'node:url';
 import { runCli, UsageError } from './lib/cli.mjs';
 import { NotSetUpError } from './lib/config.mjs';
 import { readJson, writeJsonAtomic } from './lib/fsx.mjs';
-import { dataPath, repoRoot } from './lib/paths.mjs';
+import { dataPath, dataRoot, repoRoot } from './lib/paths.mjs';
 import { cadenceToCalendar, nextSlot, DEFAULT_AT } from './lib/schedulers/cadence.mjs';
 import { pickScheduler } from './lib/schedulers/index.mjs';
-import { LABEL } from './lib/schedulers/common.mjs';
+import { LABEL, jobDataHome } from './lib/schedulers/common.mjs';
 
 const ON_MISSED = ['notify', 'catch-up'];
 const scheduleFile = () => dataPath('state', 'schedule.json');
 
 async function report(scheduler, schedule) {
-  const { installed } = await scheduler.status();
+  const { installed, data_root } = await scheduler.status();
   const out = {
     installed,
     cadence: schedule?.cadence ?? null,
@@ -21,6 +21,7 @@ async function report(scheduler, schedule) {
     mechanism: scheduler.mechanism,
     logged_in_only: true, // LaunchAgents, user timers and InteractiveToken tasks run only in a logged-in session
   };
+  if (installed && data_root !== undefined) out.job_data_root = data_root; // null: the job uses the default data dir
   if (installed && schedule) out.next_run = nextSlot(new Date(), schedule).toISOString();
   return out;
 }
@@ -44,7 +45,7 @@ export async function main(argv, deps = {}) {
     const headless = await readJson(dataPath('state', 'headless.json'), null);
     if (!headless) throw new NotSetUpError();
     const scheduler = deps.scheduler ?? (await pickScheduler());
-    await scheduler.install({ repo: repoRoot(), nodePath: headless.node_path, claudePath: headless.claude_path, cadence, at, label: LABEL });
+    await scheduler.install({ repo: repoRoot(), nodePath: headless.node_path, claudePath: headless.claude_path, cadence, at, label: LABEL, dataHome: jobDataHome(repoRoot(), dataRoot()) });
     const schedule = { cadence, at, on_missed: onMissed, last_slot_handled: null };
     await writeJsonAtomic(scheduleFile(), schedule);
     return report(scheduler, schedule);
