@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import { dataPath } from './paths.mjs';
 import { readJson, writeJsonAtomic } from './fsx.mjs';
 
@@ -6,6 +7,44 @@ const key = (source, scope) => `${source}|${scope}`;
 
 export const loadCursors = () => readJson(dataPath('state', 'cursors.json'), {});
 export const saveCursors = (cursors) => writeJsonAtomic(dataPath('state', 'cursors.json'), cursors);
+
+const LOCK_STALE_MS = 30 * 1000;
+const LOCK_WAIT_MS = 5 * 1000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Short exclusive lock around a read-modify-write of cursors.json, so parallel collectors (one per source)
+// cannot overwrite each other's keys. state/cursors.lock is created with `wx`, retried with backoff for about
+// 5 s, and taken over when older than 30 s (a crashed holder). Run the load, the decision and the save inside `fn`.
+export async function withCursorLock(fn) {
+  const file = dataPath('state', 'cursors.lock');
+  await fs.mkdir(dataPath('state'), { recursive: true });
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fs.writeFile(file, JSON.stringify({ pid: process.pid, started: new Date().toISOString() }) + '\n', { flag: 'wx' });
+      break;
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      try {
+        const { mtimeMs } = await fs.stat(file);
+        if (Date.now() - mtimeMs > LOCK_STALE_MS) {
+          await fs.rm(file, { force: true });
+          continue;
+        }
+      } catch (statErr) {
+        if (statErr.code === 'ENOENT') continue; // released meanwhile
+        throw statErr;
+      }
+      if (Date.now() > deadline) throw new Error('could not lock state/cursors.lock (held for over 5 s)');
+      await sleep(Math.min(20 + attempt * 10, 100) + Math.floor(Math.random() * 20));
+    }
+  }
+  try {
+    return await fn();
+  } finally {
+    await fs.rm(file, { force: true });
+  }
+}
 
 // Where to start fetching: the high watermark minus the overlap, or collectFrom (as a full ISO timestamp,
 // never a bare date) when there is no cursor.

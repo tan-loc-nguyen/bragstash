@@ -87,6 +87,7 @@ Owned by Phase 0. Changes go through the orchestrator.
 - **`schedule.json`:** `{cadence, at:"02:00", on_missed:"notify"|"catch-up", last_slot_handled: ISO|null}`. The default `on_missed` is `notify`.
 - **`headless.json`** (written by setup): `{claude_path, node_path, allowed_tools:[...], disallowed_tools:[...], mapped_servers:[{source, server}], cadence}`. `server` is the MCP server name as it appears in the init event's `mcp_servers[].name`; the runner records a failed connection under `source`. `per_source` keys are always profile source names, plus the reserved pseudo-sources `claude`, `validate`, `guard` and `runner`.
 - **`collect.lock`:** `{pid, started}`
+- **`cursors.lock`:** `{pid, started}`. Held only while ingest loads, decides and saves one batch's `cursors.json` key; created with `wx`, retried for about 5 s, stale after 30 s.
 
 **Skill and template frontmatter:**
 - Every `SKILL.md` and template has `name` and `description`.
