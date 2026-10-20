@@ -55,7 +55,7 @@ Owned by Phase 0. Changes go through the orchestrator.
 | `node scripts/cursor.mjs now` | `{now}` (ISO). The only clock the collect skill uses for `window.to`, `collected_at` and batch names; `date` is denied in scheduled runs. |
 | `node scripts/index.mjs` | `{records, by_dimension:{}, by_kind:{}}` (also writes `state/index.json`) |
 | `node scripts/tag.mjs` | `{retagged}` (re-applies rubric rules to all evidence, via the ingest code path) |
-| `node scripts/validate.mjs` | `{ok, errors:[{path, problems}], secret_findings, tracked_data_files:[]}` |
+| `node scripts/validate.mjs` | `{ok, errors:[{path, problems}], secret_findings, tracked_data_files:[], warnings?:[string]}`. Outside a git checkout (no `.git`), `tracked_data_files` is `[]` and `warnings` is `["not a git checkout: git safety not checked"]`; that alone does not fail. |
 | `node scripts/select.mjs --type <t> [--from] [--to] [--level] [--dimension] [--concerns <file>] [--limit 40]` | `{type, window, groups:[{key, label, clusters:[{cluster_id, ids, top, score}]}], praise:[id], past_review:[id]}` |
 | `node scripts/check-output.mjs <draft.md> --type <t> [--save] [--force]` | `{pass, problems:[{rule, line, message}], saved?:{document, appendix?}}` |
 | `node scripts/pdf.mjs <in.md> <out.pdf>` | `{pdf}` |

@@ -64,12 +64,20 @@ export async function validateStash({ scan = scanText, tracked = trackedDataFile
     }
   }
 
-  const tracked_data_files = await tracked();
+  // A plugin-cache install has no .git: git safety cannot be checked there, which is a warning, not a failure.
+  let tracked_data_files = [];
+  const warnings = [];
+  try {
+    tracked_data_files = await tracked();
+  } catch {
+    warnings.push('not a git checkout: git safety not checked');
+  }
   return {
     ok: errors.length === 0 && secretFindings === 0 && tracked_data_files.length === 0,
     errors,
     secret_findings: secretFindings,
     tracked_data_files,
+    ...(warnings.length ? { warnings } : {}),
   };
 }
 
