@@ -68,6 +68,7 @@ Owned by Phase 0. Changes go through the orchestrator.
 **Scheduler data root.** When `BRAGSTASH_HOME` is set, or `dataRoot()` is outside the repo, `schedule on` writes it into the job: launchd `EnvironmentVariables`, systemd `Environment=`, the cron line, and the Task Scheduler action (`--home`). `buildClaudeArgs` then also passes `--add-dir <dataRoot>` when the data root is outside the repo. `schedule status` reports `job_data_root` (the installed job's data root; `null` = the default `<repo>/data`; absent where unknown, Task Scheduler), and `doctor`'s `schedule` check warns when it differs from the current `dataRoot()`.
 | `node scripts/doctor.mjs [--reconcile]` | `{checks:[{id, status:"ok"\|"warn"\|"fail", message}]}` |
 | `node scripts/init-data.mjs` | `{created:[paths], hooks_path}` |
+| `node scripts/session-notice.mjs` (the plugin's `SessionStart` hook, `hooks/hooks.json`) | Not JSON: one line of text on stdout when `runs.unacked()` is non-empty (failed source names, missed runs, quarantine count; never log error text), else nothing. Always exits 0, never throws, no `child_process`. |
 
 **Who owns a run:**
 - Interactive collect calls `begin` and `end` itself.
