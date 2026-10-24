@@ -116,7 +116,6 @@ export async function runDoctor({
   else if (s.json?.installed && 'job_data_root' in s.json && resolve(s.json.job_data_root ?? join(repoRoot(), 'data')) !== resolve(dataRoot())) {
     add('schedule', 'warn', `the installed job collects into ${s.json.job_data_root ?? join(repoRoot(), 'data')} but the current data root is ${dataRoot()}; re-run /bragstash:schedule to point it at the right one`);
   } else if (s.json?.installed) add('schedule', 'ok', `${s.json.cadence} at ${s.json.at}, on_missed ${s.json.on_missed}`);
-  else if (s.code === 3) add('schedule', 'warn', SETUP);
   else if (s.json) add('schedule', 'warn', 'no schedule installed (optional: /bragstash:schedule)');
   else add('schedule', 'warn', 'schedule.mjs did not produce a result');
 
