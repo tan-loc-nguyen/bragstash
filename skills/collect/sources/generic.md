@@ -34,7 +34,7 @@ Once confirmed, the parent saves the mapping under that source's entry in `profi
 
 ## Praise
 
-Messages or comments from other people that thank or credit the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
+Messages or comments from other people that thank or credit the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise. The praise id uses the message's or comment's native id (for example the Slack message timestamp), never an ordinal such as its position in a list: the same item must get the same id on every run, or it is saved twice.
 
 ## Skip
 

@@ -35,7 +35,7 @@ Never copy raw content: no issue descriptions, page bodies or comment text.
 | Jira issue that mentions the user | `issue` | `mentioned` | `jira:<KEY>-<n>` | project key |
 | Confluence page the user wrote or edited | `doc` | `author` or `contributor` | `confluence:<space>/<page-id>` | space key |
 | Confluence comment by the user | `doc-comment` | `reviewer` | `confluence:<space>/<page-id>#comment-<n>` | space key |
-| comment or page thanking the user | `praise` | `recipient` | `<source>:<native-id>-praise` | project or space key |
+| comment or page thanking the user | `praise` | `recipient` | `<source>:<native-id>-praise-<comment-id>` | project or space key |
 
 `date` is the created date; `updated_at` is the last updated time. `url` is the browse or page URL.
 
@@ -43,7 +43,7 @@ Never copy raw content: no issue descriptions, page bodies or comment text.
 
 ## Praise
 
-A Jira comment or Confluence comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
+A Jira comment or Confluence comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise. The praise id always uses the comment's or message's native id (`<comment-id>` above), never an ordinal such as its position in a list: the same comment must get the same id on every run, or it is saved twice.
 
 ## Skip
 

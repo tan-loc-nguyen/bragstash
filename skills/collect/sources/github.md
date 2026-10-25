@@ -35,7 +35,7 @@ For each hit, open the item (read the pull request or issue, its reviews and its
 | pull request the user reviewed or commented on | `pr-reviewed` | `reviewer` | `github:<owner>/<repo>#<number>` | `<owner>/<repo>` |
 | pull request that mentions the user, no action by the user | `pr-reviewed` | `mentioned` | `github:<owner>/<repo>#<number>` | `<owner>/<repo>` |
 | issue the user opened or was assigned | `issue` | `author` or `contributor` | `github:<owner>/<repo>#<number>` | `<owner>/<repo>` |
-| comment thanking the user | `praise` | `recipient` | `github:<owner>/<repo>#<number>-praise-<n>` | `<owner>/<repo>` |
+| comment thanking the user | `praise` | `recipient` | `github:<owner>/<repo>#<number>-praise-<comment-id>` | `<owner>/<repo>` |
 
 - `url` is the item's web URL. `date` is its created date; `updated_at` is its updated time (keep the offset the connector gives).
 - `summary` says what the user did and why, in one or two sentences. `impact` says what changed because of it, when the item shows that. Only use outcome numbers (cost, latency, users affected). Never record lines, files, comment or commit counts.
@@ -46,7 +46,7 @@ For each hit, open the item (read the pull request or issue, its reviews and its
 
 ## Praise
 
-A review or comment from someone else that thanks, credits or compliments the user's work on this item. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
+A review or comment from someone else that thanks, credits or compliments the user's work on this item. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise. The praise id always uses the comment's or message's native id (`<comment-id>` above), never an ordinal such as its position in a list: the same comment must get the same id on every run, or it is saved twice.
 
 ## Skip
 

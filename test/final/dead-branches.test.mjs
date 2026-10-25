@@ -16,3 +16,14 @@ describe('F11 dead branches are gone', () => {
     expect(src).toMatch(/v\.code === 3/); // validate really can exit 3: that one stays
   });
 });
+
+describe('F13 praise ids come from native ids', () => {
+  const dir = join(root, 'skills', 'collect', 'sources');
+  for (const f of fs.readdirSync(dir)) {
+    it(`${f} has no ordinal praise id and says to use the native id`, () => {
+      const text = fs.readFileSync(join(dir, f), 'utf8');
+      expect(text).not.toMatch(/praise-<n>/);
+      expect(text).toMatch(/native id/);
+    });
+  }
+});
