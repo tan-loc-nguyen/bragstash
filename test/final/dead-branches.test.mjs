@@ -27,3 +27,11 @@ describe('F13 praise ids come from native ids', () => {
     });
   }
 });
+
+describe('F15 setup mentions the PDF browser step', () => {
+  it('setup says PDF export needs npx playwright install chromium once, as an optional step', () => {
+    const text = read('skills', 'setup', 'SKILL.md');
+    expect(text).toContain('npx playwright install chromium');
+    expect(text).toMatch(/PDF export \(optional\)/);
+  });
+});
