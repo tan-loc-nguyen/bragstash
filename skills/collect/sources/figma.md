@@ -21,7 +21,7 @@ For each scope file (or each file in a scope project), read the version history 
 | file the user created or led | `design` | `author` | `figma:<file-key>/<file-slug>` | file key or project |
 | file the user edited | `design` | `contributor` | `figma:<file-key>/<file-slug>` | file key or project |
 | comment by the user | `doc-comment` | `reviewer` | `figma:<file-key>/<file-slug>#comment-<n>` | file key or project |
-| comment thanking the user | `praise` | `recipient` | `figma:<file-key>/<file-slug>#praise-<n>` | file key or project |
+| comment thanking the user | `praise` | `recipient` | `figma:<file-key>/<file-slug>#praise-<comment-id>` | file key or project |
 
 `date` is the file's created date; `updated_at` is the last version or comment time. `url` is the file link.
 
@@ -29,7 +29,7 @@ For each scope file (or each file in a scope project), read the version history 
 
 ## Praise
 
-A comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
+A comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise. The praise id always uses the comment's or message's native id (`<comment-id>` above), never an ordinal such as its position in a list: the same comment must get the same id on every run, or it is saved twice.
 
 ## Skip
 

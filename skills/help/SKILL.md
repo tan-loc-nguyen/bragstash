@@ -7,7 +7,7 @@ description: "Show the bragstash menu and any collection runs that failed or wer
 
 Run commands from the bragstash repo root.
 
-1. Run `node scripts/runs.mjs unacked`. If it exits 3, say "bragstash is not set up — run /bragstash:setup" and show only the menu below.
+1. Run `node scripts/runs.mjs unacked`.
 2. If `runs` is not empty, list each run first and say it needs attention: the run time, the sources with `status: failed` and their `error`, and any `missed` entry (a scheduled slot that did not run). Offer `/bragstash:runs` to read the history and acknowledge.
 3. Show the menu:
 

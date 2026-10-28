@@ -17,15 +17,47 @@ import { notify as defaultNotify } from './lib/notify.mjs';
 export const TIMEOUT_MS = 60 * 60 * 1000;
 const ALLOWED_PREFIXES = ['inbox/', 'state/', 'evidence/'];
 
-function spawnClaude({ cmd, args, cwd, env, timeoutMs }) {
+// Kills the child and everything it started: its own process group on POSIX, `taskkill /T` on Windows.
+function killTree(child, { platform, killProc, execFileFn }) {
+  if (platform === 'win32') {
+    try { execFileFn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {}); } catch { /* already gone */ }
+    return;
+  }
+  try { killProc(-child.pid, 'SIGKILL'); } catch {
+    try { child.kill('SIGKILL'); } catch { /* already gone */ }
+  }
+}
+
+// Resolves with {code, stdout, timedOut}. It cannot hang: on timeout the whole process tree is killed, stdio is
+// destroyed and the promise resolves at once, even if a grandchild still holds stdout open. It also resolves
+// shortly after `exit` when `close` never comes. The last argument is injectable for tests.
+export function spawnClaude({ cmd, args, cwd, env, timeoutMs }, {
+  spawnFn = spawn, killProc = process.kill, execFileFn = execFile, platform = process.platform, exitGraceMs = 2000,
+} = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    const child = spawnFn(cmd, args, { cwd, env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, detached: platform !== 'win32' });
     const chunks = [];
     let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeoutMs);
+    let done = false;
+    let graceTimer;
+    const finish = (code, err) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      clearTimeout(graceTimer);
+      if (err) reject(err);
+      else resolve({ code, stdout: Buffer.concat(chunks).toString('utf8'), timedOut });
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killTree(child, { platform, killProc, execFileFn });
+      for (const stream of [child.stdout, child.stderr]) { try { stream?.destroy(); } catch { /* closed */ } }
+      finish(null);
+    }, timeoutMs);
     child.stdout.on('data', (c) => chunks.push(c));
-    child.on('error', (err) => { clearTimeout(timer); reject(err); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout: Buffer.concat(chunks).toString('utf8'), timedOut }); });
+    child.on('error', (err) => finish(null, err));
+    child.on('exit', (code) => { graceTimer = setTimeout(() => finish(code), exitGraceMs); });
+    child.on('close', (code) => finish(code));
   });
 }
 
@@ -192,6 +224,9 @@ export async function runScheduled(deps = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await runCli(async () => {
+    // Task Scheduler cannot set environment variables, so the job passes the data root as `--home <dir>`.
+    const i = process.argv.indexOf('--home');
+    if (i > -1 && process.argv[i + 1]) process.env.BRAGSTASH_HOME = path.resolve(process.argv[i + 1]);
     const res = await runScheduled();
     if (res.status === 'failed') process.exitCode = 1;
     return res;

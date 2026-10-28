@@ -8,7 +8,9 @@ export function applyRules(record, rubric) {
   for (const dim of rubric.dimensions) {
     const rule = dim.rule;
     if (!rule) continue;
-    const { kinds = [], roles = [], keywords = [] } = rule;
+    const kinds = rule.kinds ?? [];
+    const roles = rule.roles ?? [];
+    const keywords = rule.keywords ?? [];
     if (!kinds.length && !roles.length && !keywords.length) continue;
     if (kinds.length && !kinds.includes(record.kind)) continue;
     if (roles.length && !roles.includes(record.role)) continue;

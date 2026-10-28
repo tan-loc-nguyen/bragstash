@@ -22,7 +22,7 @@ Description=bragstash scheduled evidence collection
 Type=oneshot
 WorkingDirectory=${pct(o.repo)}
 ExecStart=${q(o.nodePath)} ${q(o.script)}
-Environment=${q(`PATH=${jobPath(o.nodePath)}`)} ${q(`HOME=${o.home}`)}
+Environment=${q(`PATH=${jobPath(o.nodePath)}`)} ${q(`HOME=${o.home}`)}${o.dataHome ? ` ${q(`BRAGSTASH_HOME=${o.dataHome}`)}` : ''}
 Nice=10
 IOSchedulingClass=idle
 StandardOutput=append:${log}
@@ -41,6 +41,11 @@ WantedBy=timers.target
 `;
   const dir = unitDir(o.home);
   return { files: [{ path: joinAny(dir, `${o.label}.service`), content: service }, { path: joinAny(dir, `${o.label}.timer`), content: timer }] };
+}
+
+export function parseDataHome(content) {
+  const m = /"BRAGSTASH_HOME=((?:[^"\\]|\\.)*)"/.exec(content);
+  return m ? m[1].replace(/\\(.)|%%|\$\$/g, (x, c) => c ?? x[0]) : null;
 }
 
 const ctl = (...args) => run('systemctl', ['--user', ...args]);
@@ -70,5 +75,6 @@ export async function uninstall({ home = os.homedir(), label = LABEL } = {}) {
 export async function status({ home = os.homedir(), label = LABEL } = {}) {
   const present = await fs.access(joinAny(unitDir(home), `${label}.timer`)).then(() => true, () => false);
   if (!present) return { installed: false };
-  return { installed: true, active: (await ctl('is-active', `${label}.timer`)).code === 0 };
+  const service = await fs.readFile(joinAny(unitDir(home), `${label}.service`), 'utf8').catch(() => '');
+  return { installed: true, active: (await ctl('is-active', `${label}.timer`)).code === 0, data_root: parseDataHome(service) };
 }

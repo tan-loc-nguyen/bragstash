@@ -1,6 +1,11 @@
 import path from 'node:path';
 import { dataRoot as defaultDataRoot } from './paths.mjs';
 
+const isOutside = (repo, dataRoot) => {
+  const rel = path.relative(repo, dataRoot);
+  return rel.startsWith('..') || path.isAbsolute(rel);
+};
+
 // Edit rule for the inbox. Relative when the data root is inside the repo, else `//<absolute>`.
 export function inboxRule(repo, dataRoot) {
   const rel = path.relative(repo, dataRoot);
@@ -28,6 +33,8 @@ export function buildClaudeArgs(headless, repo, { dataRoot = defaultDataRoot() }
   return [
     '-p', '/bragstash:collect --scheduled',
     '--plugin-dir', repo,
+    // A data root outside the repo is not in the session's working tree, so it must be added explicitly.
+    ...(isOutside(repo, dataRoot) ? ['--add-dir', dataRoot] : []),
     '--permission-mode', 'dontAsk',
     '--permission-prompts', 'none',
     '--output-format', 'stream-json', '--verbose',

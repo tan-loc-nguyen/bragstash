@@ -24,7 +24,7 @@ Open matching files in the session to understand the user's contribution. Never 
 | doc the user edited | `doc` | `contributor` | `google-drive:<file-id>` | drive or folder name |
 | comment or suggestion by the user | `doc-comment` | `reviewer` | `google-drive:<file-id>#comment-<n>` | drive or folder name |
 | doc that mentions the user | `doc` | `mentioned` | `google-drive:<file-id>` | drive or folder name |
-| comment thanking the user | `praise` | `recipient` | `google-drive:<file-id>#praise-<n>` | drive or folder name |
+| comment thanking the user | `praise` | `recipient` | `google-drive:<file-id>#praise-<comment-id>` | drive or folder name |
 
 `date` is the created date; `updated_at` is the modified time. `url` is the file's web link.
 
@@ -32,7 +32,7 @@ Open matching files in the session to understand the user's contribution. Never 
 
 ## Praise
 
-A comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
+A comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise. The praise id always uses the comment's or message's native id (`<comment-id>` above), never an ordinal such as its position in a list: the same comment must get the same id on every run, or it is saved twice.
 
 ## Skip
 

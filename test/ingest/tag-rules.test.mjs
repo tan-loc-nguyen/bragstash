@@ -39,3 +39,14 @@ describe('applyRules', () => {
     expect(applyRules(record({ kind: 'issue' }), r)).toEqual([]);
   });
 });
+
+describe('applyRules with null lists (F14)', () => {
+  it('a null kinds, roles or keywords is treated as empty and does not throw', () => {
+    const r = { dimensions: [
+      { id: 'a', rule: { kinds: null, roles: null, keywords: ['incident'] } },
+      { id: 'b', rule: { kinds: ['pr-reviewed'], roles: null, keywords: null } },
+      { id: 'c', rule: { kinds: null, roles: null, keywords: null } },
+    ] };
+    expect(applyRules(record({ kind: 'pr-reviewed', title: 'incident' }), r)).toEqual(['a', 'b']);
+  });
+});

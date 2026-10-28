@@ -88,7 +88,7 @@ describe('coverage-contiguous cursor', () => {
 
   it('cursor.mjs since includes covered_to (null, then the covered end)', async () => {
     const since = () => JSON.parse(spawnSync(process.execPath, [join(root, 'scripts', 'cursor.mjs'), 'since', 'github', 'northwind/api'], { encoding: 'utf8', env: { ...process.env, BRAGSTASH_HOME: home } }).stdout);
-    expect(since()).toMatchObject({ since: '2025-01-01', covered_to: null });
+    expect(since()).toMatchObject({ since: '2025-01-01T00:00:00Z', covered_to: null });
     await send([rec(1, '2025-02-10')], { window: W1 });
     expect(since()).toMatchObject({ since: '2025-02-07T00:00:00.000Z', covered_to: '2025-04-01T00:00:00.000Z' });
   });

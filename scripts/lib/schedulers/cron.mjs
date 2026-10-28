@@ -11,8 +11,13 @@ export function render(opts) {
   const dow = weekdays.length === 7 ? '*' : weekdays.length === 5 ? '1-5' : weekdays.join(',');
   const log = joinAny(o.logDir, 'scheduled.log');
   const path = `PATH=${sq(`${o.nodePath.replace(/[\\/][^\\/]*$/, '')}:/usr/bin:/bin`)}`;
-  const line = `${minute} ${hour} * * ${dow} cd ${sq(o.repo)} && ${path} nice -n 10 ${sq(o.nodePath)} ${sq(o.script)} >> ${sq(log)} 2>&1 ${MARK}`;
+  const line = `${minute} ${hour} * * ${dow} cd ${sq(o.repo)} && ${o.dataHome ? `BRAGSTASH_HOME=${sq(o.dataHome)} ` : ''}${path} nice -n 10 ${sq(o.nodePath)} ${sq(o.script)} >> ${sq(log)} 2>&1 ${MARK}`;
   return { files: [{ path: 'crontab', content: `${line}\n` }] };
+}
+
+export function parseDataHome(line) {
+  const m = /BRAGSTASH_HOME=('(?:[^']|'\\'')*')/.exec(line);
+  return m ? m[1].slice(1, -1).replace(/'\\''/g, "'") : null;
 }
 
 async function current() {
@@ -33,5 +38,6 @@ export async function uninstall() {
 }
 
 export async function status() {
-  return { installed: (await current()).some((l) => l.endsWith(MARK)) };
+  const line = (await current()).find((l) => l.endsWith(MARK));
+  return line ? { installed: true, data_root: parseDataHome(line) } : { installed: false };
 }

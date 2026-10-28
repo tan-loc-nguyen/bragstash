@@ -38,7 +38,7 @@ Read each candidate thread in the session and write one record per thread, not p
 
 ## Praise
 
-Messages from others that thank, credit or compliment the user's work, in a thread or channel the user is in or mentioned in. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
+Messages from others that thank, credit or compliment the user's work, in a thread or channel the user is in or mentioned in. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise. The praise id uses the message's or comment's native id (for example the Slack message timestamp), never an ordinal such as its position in a list: the same item must get the same id on every run, or it is saved twice.
 
 ## Skip
 

@@ -65,6 +65,10 @@ Offer to turn the schedule on. Before the user picks a cadence, show this per-ru
 
 If they want it, ask both questions: the cadence and run time (default `02:00` local), and what to do about a missed run (`notify`, the default, or `catch-up` at wake at low priority; explain both as `/bragstash:schedule` does). Then run `node scripts/schedule.mjs on <cadence> --at <HH:MM> --on-missed <notify|catch-up>`, or hand over to `/bragstash:schedule`. Never write `schedule.json` by hand. Update `cadence` in `headless.json` to match.
 
-## 7. First collection
+## 7. PDF export (optional)
+
+Exporting a document to PDF (`/bragstash:generate`, `node scripts/pdf.mjs`) needs a browser once. Offer to run `npx playwright install chromium` now, or tell the user to run it the first time a PDF export says the browser is missing. Skip it if they only want Markdown.
+
+## 8. First collection
 
 Warn first: the first collection backfills from `collect_from`, which can take a while and use a lot of the user's Claude quota for a long window. Offer to start with a shorter window (a later `collect_from`) and widen it later. If the user agrees, run `/bragstash:collect`. Finish by running `/bragstash:doctor`.

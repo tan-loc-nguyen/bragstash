@@ -1,5 +1,6 @@
 import os from 'node:os';
 import { execFile } from 'node:child_process';
+import path from 'node:path';
 import { dataPath } from '../paths.mjs';
 import { cadenceToCalendar, DEFAULT_AT } from './cadence.mjs';
 
@@ -24,10 +25,21 @@ export function resolveOpts(opts) {
     at,
     home: opts.home ?? os.homedir(),
     logDir: opts.logDir ?? dataPath('state'),
+    dataHome: opts.dataHome ?? null,
     script: joinAny(opts.repo, 'scripts', 'run-scheduled.mjs'),
     calendar: cadenceToCalendar(opts.cadence, at),
   };
 }
+
+// The data root a scheduled job must be told about: BRAGSTASH_HOME when it is set, or any data root outside the
+// repo. null means the job uses the default <repo>/data, which needs no variable.
+export function jobDataHome(repo, root, envHome = process.env.BRAGSTASH_HOME) {
+  if (envHome) return root;
+  const rel = path.relative(repo, root);
+  return rel.startsWith('..') || path.isAbsolute(rel) ? root : null;
+}
+
+export const xmlUnescape = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
 // Explicit PATH for the scheduled job: the scheduler's own environment lacks the user's.
 export const jobPath = (nodePath) => `${dirnameAny(nodePath)}:/usr/bin:/bin`;

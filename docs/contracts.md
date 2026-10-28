@@ -50,11 +50,12 @@ Owned by Phase 0. Changes go through the orchestrator.
 
 | Command | stdout |
 |---|---|
-| `node scripts/ingest.mjs <batch>` | `{batch, op, source, scope, new, updated, unchanged, rejected:[{index,id,errors}], redactions, quarantined:[id], cursor:{advanced, high_watermark, covered_to, gap?}}` |
-| `node scripts/cursor.mjs since <source> <scope>` | `{source, scope, since, covered_to}` (`since` ISO, `collect_from` if no cursor; `covered_to` ISO or null) |
+| `node scripts/ingest.mjs <batch>` | `{batch, op, source, scope, new, updated, unchanged, rejected:[{index,id,errors}], redactions, quarantined:[id], cursor:{advanced, high_watermark, covered_to, gap?, future_window?}}`. `covered_to` is capped at `min(window.to, now, rejected-cap)`; a `window.to` more than 5 min ahead of the clock does not advance and sets `future_window:true`. A first window (no coverage) is contiguous when its calendar day is not after `collect_from`. Manual and past-review batches never touch a cursor: `cursor:{advanced:false, applicable:false}`. |
+| `node scripts/cursor.mjs since <source> <scope>` | `{source, scope, since, covered_to}` (`since` always full ISO: the watermark minus the overlap, or `<collect_from>T00:00:00Z` if no cursor; `covered_to` ISO or null) |
+| `node scripts/cursor.mjs now` | `{now}` (ISO). The only clock the collect skill uses for `window.to`, `collected_at` and batch names; `date` is denied in scheduled runs. |
 | `node scripts/index.mjs` | `{records, by_dimension:{}, by_kind:{}}` (also writes `state/index.json`) |
 | `node scripts/tag.mjs` | `{retagged}` (re-applies rubric rules to all evidence, via the ingest code path) |
-| `node scripts/validate.mjs` | `{ok, errors:[{path, problems}], secret_findings, tracked_data_files:[]}` |
+| `node scripts/validate.mjs` | `{ok, errors:[{path, problems}], secret_findings, tracked_data_files:[], warnings?:[string]}`. Outside a git checkout (no `.git`), `tracked_data_files` is `[]` and `warnings` is `["not a git checkout: git safety not checked"]`; that alone does not fail. |
 | `node scripts/select.mjs --type <t> [--from] [--to] [--level] [--dimension] [--concerns <file>] [--limit 40]` | `{type, window, groups:[{key, label, clusters:[{cluster_id, ids, top, score}]}], praise:[id], past_review:[id]}` |
 | `node scripts/check-output.mjs <draft.md> --type <t> [--save] [--force]` | `{pass, problems:[{rule, line, message}], saved?:{document, appendix?}}` |
 | `node scripts/pdf.mjs <in.md> <out.pdf>` | `{pdf}` |
@@ -62,9 +63,12 @@ Owned by Phase 0. Changes go through the orchestrator.
 | `node scripts/runs.mjs source <run_id\|current> <source> --status ok\|partial\|skipped\|failed [--new n --updated n --redactions n --quarantined n --error msg]` | `{ok:true}`. `current` means the most recent unfinished run. |
 | `node scripts/runs.mjs end <run_id>` / `list [--last 10]` / `unacked` / `ack` | `{run}` (releases the lock) / `{runs}` / `{runs}` / `{acked}` |
 | `node scripts/schedule.mjs on <daily\|weekdays\|weekly> [--at HH:MM] [--on-missed notify\|catch-up] \| off \| status` | `{installed, cadence, at, on_missed, next_run?, mechanism, logged_in_only:true}` |
-| `node scripts/run-scheduled.mjs` | `{run_id, status, per_source}` |
+| `node scripts/run-scheduled.mjs [--home <dir>]` | `{run_id, status, per_source}`. `--home` sets `BRAGSTASH_HOME` (the Task Scheduler job passes it this way). |
+
+**Scheduler data root.** When `BRAGSTASH_HOME` is set, or `dataRoot()` is outside the repo, `schedule on` writes it into the job: launchd `EnvironmentVariables`, systemd `Environment=`, the cron line, and the Task Scheduler action (`--home`). `buildClaudeArgs` then also passes `--add-dir <dataRoot>` when the data root is outside the repo. `schedule status` reports `job_data_root` (the installed job's data root; `null` = the default `<repo>/data`; absent where unknown, Task Scheduler), and `doctor`'s `schedule` check warns when it differs from the current `dataRoot()`.
 | `node scripts/doctor.mjs [--reconcile]` | `{checks:[{id, status:"ok"\|"warn"\|"fail", message}]}` |
 | `node scripts/init-data.mjs` | `{created:[paths], hooks_path}` |
+| `node scripts/session-notice.mjs` (the plugin's `SessionStart` hook, `hooks/hooks.json`) | Not JSON: one line of text on stdout when `runs.unacked()` is non-empty (failed source names, missed runs, quarantine count; never log error text), else nothing. Always exits 0, never throws, no `child_process`. |
 
 **Who owns a run:**
 - Interactive collect calls `begin` and `end` itself.
@@ -84,6 +88,7 @@ Owned by Phase 0. Changes go through the orchestrator.
 - **`schedule.json`:** `{cadence, at:"02:00", on_missed:"notify"|"catch-up", last_slot_handled: ISO|null}`. The default `on_missed` is `notify`.
 - **`headless.json`** (written by setup): `{claude_path, node_path, allowed_tools:[...], disallowed_tools:[...], mapped_servers:[{source, server}], cadence}`. `server` is the MCP server name as it appears in the init event's `mcp_servers[].name`; the runner records a failed connection under `source`. `per_source` keys are always profile source names, plus the reserved pseudo-sources `claude`, `validate`, `guard` and `runner`.
 - **`collect.lock`:** `{pid, started}`
+- **`cursors.lock`:** `{pid, started}`. Held only while ingest loads, decides and saves one batch's `cursors.json` key; created with `wx`, retried for about 5 s, stale after 30 s.
 
 **Skill and template frontmatter:**
 - Every `SKILL.md` and template has `name` and `description`.

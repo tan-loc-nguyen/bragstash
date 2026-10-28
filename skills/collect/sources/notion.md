@@ -8,7 +8,7 @@ Query syntax is a starting point; verify against your connector's tool descripti
 
 Notion search cannot filter by time. So do not search for "since"; sort by last-edited time and page until you reach the boundary. Search (or query the scope's database) sorted by `last_edited_time`; the direction depends on the mode:
 
-- **Backfill** (no cursor yet, or `<since>` older than about 30 days): sort **ascending**. Page oldest-first from `collect_from`, bucket items into windows, and write one batch per window, oldest first.
+- **Backfill** (no cursor yet, or `<since>` older than about 30 days): sort **ascending**. Page oldest-first from `collect_from` (the first batch's `window.from` is `<collect_from>T00:00:00Z`), bucket items into windows, and write one batch per window, oldest first.
 - **Incremental** (`<since>` within about 30 days): sort **descending**. Page until an item's `last_edited_time` is before `<since>`, then stop.
 
 For each item in range, check whether the user created it, last edited it, was assigned it or was mentioned in it (created-by, last-edited-by, people properties, mentions).
@@ -32,7 +32,7 @@ Then fetch matching pages and read their comments in the session. Never copy raw
 | database row assigned to the user | `issue` | `contributor` | `notion:<scope-slug>/<page-id>` | scope name |
 | comment by the user | `doc-comment` | `reviewer` | `notion:<scope-slug>/<page-id>#comment-<n>` | scope name |
 | page or comment mentioning the user | `doc` | `mentioned` | `notion:<scope-slug>/<page-id>` | scope name |
-| comment thanking the user | `praise` | `recipient` | `notion:<scope-slug>/<page-id>-praise-<n>` | scope name |
+| comment thanking the user | `praise` | `recipient` | `notion:<scope-slug>/<page-id>-praise-<comment-id>` | scope name |
 
 `date` is the created date; `updated_at` is the last-edited time. `url` is the page URL.
 
@@ -40,7 +40,7 @@ Then fetch matching pages and read their comments in the session. Never copy raw
 
 ## Praise
 
-A comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
+A comment from another person that thanks or credits the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise. The praise id always uses the comment's or message's native id (`<comment-id>` above), never an ordinal such as its position in a list: the same comment must get the same id on every run, or it is saved twice.
 
 ## Skip
 

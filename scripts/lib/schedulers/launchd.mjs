@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { dirname } from 'node:path';
-import { LABEL, resolveOpts, joinAny, xmlEscape, jobPath, run } from './common.mjs';
+import { LABEL, resolveOpts, joinAny, xmlEscape, xmlUnescape, jobPath, run } from './common.mjs';
 
 export const mechanism = 'launchd';
 const plistPath = (home, label) => joinAny(home, 'Library', 'LaunchAgents', `${label}.plist`);
@@ -33,7 +33,7 @@ export function render(opts) {
     <key>PATH</key>
     ${s(jobPath(o.nodePath))}
     <key>HOME</key>
-    ${s(o.home)}
+    ${s(o.home)}${o.dataHome ? `\n    <key>BRAGSTASH_HOME</key>\n    ${s(o.dataHome)}` : ''}
   </dict>
   <key>StartCalendarInterval</key>
   <array>
@@ -51,6 +51,11 @@ ${intervals}
 </plist>
 `;
   return { files: [{ path: plistPath(o.home, o.label), content }] };
+}
+
+export function parseDataHome(content) {
+  const m = /<key>BRAGSTASH_HOME<\/key>\s*<string>([^<]*)<\/string>/.exec(content);
+  return m ? xmlUnescape(m[1]) : null;
 }
 
 const domain = () => `gui/${process.getuid()}`;
@@ -77,5 +82,6 @@ export async function status({ home, label = LABEL } = {}) {
   const present = await fs.access(path).then(() => true, () => false);
   if (!present) return { installed: false };
   const r = await run('launchctl', ['print', `${domain()}/${label}`]);
-  return { installed: true, loaded: r.code === 0 };
+  const data_root = parseDataHome(await fs.readFile(path, 'utf8').catch(() => ''));
+  return { installed: true, loaded: r.code === 0, data_root };
 }

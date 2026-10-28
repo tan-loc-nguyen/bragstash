@@ -7,7 +7,7 @@ Query syntax is a starting point; verify against your connector's tool descripti
 ## Find my activity
 
 1. List the connector's tools. Look for: search or list with a modified-since filter, read one item, and a way to identify "me".
-2. If there is no modified-since filter, page newest-first by last-updated. Within a window, skip items newer than the window's end and stop at the window's start (the first window starts at `<since>`, the value `cursor.mjs since` printed).
+2. If there is no modified-since filter, page newest-first by last-updated. Within a window, skip items newer than the window's end and stop at the window's start (query from `<since>`, the value `cursor.mjs since` printed, but the batch's first `window.from` is `covered_to`, or `<collect_from>T00:00:00Z` when `covered_to` is `null`).
 3. Keep only items the user created, edited, commented on, was assigned or was mentioned in.
 4. Never copy raw content: no bodies, no messages, no files. Summarise what the user did.
 
@@ -34,7 +34,7 @@ Once confirmed, the parent saves the mapping under that source's entry in `profi
 
 ## Praise
 
-Messages or comments from other people that thank or credit the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise.
+Messages or comments from other people that thank or credit the user. Write one `praise` record with `praise: {from, from_role, quote}`. The `quote` is the one allowed excerpt: a single sentence of at most 300 characters, only the thanks itself, never the surrounding text. Leave `from_role` empty if unknown. Reactions alone are not praise. The praise id uses the message's or comment's native id (for example the Slack message timestamp), never an ordinal such as its position in a list: the same item must get the same id on every run, or it is saved twice.
 
 ## Skip
 

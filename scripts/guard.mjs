@@ -145,10 +145,13 @@ function checkCd(tokens, cwd) {
   });
 }
 
-// A token with a segment that can match `data` followed by one that can match `evidence`.
+// A token with a segment that can match `data` followed by one that can match `evidence`. A leading
+// redirection (`>`, `>>`, `2>`, `<`, `&>`, `>|`) glued to the path is stripped, and empty and `.` segments are
+// dropped, so `>d?ta//e*/y` and `d?ta/./e*/y` are seen as adjacent.
+const REDIRECTION = /^(?:&>+|\d*[<>]+\|?)/;
 function globbedEvidence(text) {
   return text.split(' ').some((tok) => {
-    const segs = tok.split(/[/\\]/);
+    const segs = tok.replace(REDIRECTION, '').split(/[/\\]/).filter((seg) => seg !== '' && seg !== '.');
     return segs.some((seg, i) => i + 1 < segs.length && globMatches(seg, 'data') && globMatches(segs[i + 1], 'evidence'));
   });
 }

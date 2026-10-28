@@ -36,7 +36,7 @@ describe('CLIs', () => {
     expect(ing.status).toBe(0);
     expect(JSON.parse(ing.stdout).new).toBe(1);
     expect(JSON.parse(run('cursor.mjs', ['since', 'github', 'northwind/api'], home).stdout).since).toBe('2025-11-17T00:00:00.000Z');
-    expect(JSON.parse(run('cursor.mjs', ['since', 'github', 'other'], home).stdout).since).toBe('2025-01-01');
+    expect(JSON.parse(run('cursor.mjs', ['since', 'github', 'other'], home).stdout).since).toBe('2025-01-01T00:00:00Z');
     const idx = JSON.parse(run('index.mjs', [], home).stdout);
     expect(idx).toMatchObject({ records: 1, by_kind: { 'pr-authored': 1 } });
     expect(JSON.parse(run('tag.mjs', [], home).stdout)).toEqual({ retagged: 0 });
