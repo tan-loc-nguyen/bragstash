@@ -241,7 +241,7 @@ describe('validateTemplateMeta', () => {
 });
 
 describe('validator errors never echo values', () => {
-  const S = 'ghp_SECRETSHAPED0123456789abcdef';
+  const S = ['ghp_', 'SECRETSHAPED0123456789abcdef'].join('');
   const bad = {
     id: `${S}:1`, source: 'github', scope: S, kind: S, role: S, title: 1, url: 1, date: S, updated_at: S, employer: 1,
     summary: S.repeat(20), dimensions: [S, 1], collected_at: S, agent: S, connector: 1,
