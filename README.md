@@ -79,7 +79,7 @@ The generation check rejects volume metrics.
 `/bragstash:schedule on daily|weekdays|weekly` runs collection unattended.
 
 - **Time:** 02:00 local by default, so it stays out of your working hours. Change it with `--at HH:MM`.
-- **Read-only:** headless runs use `--permission-mode dontAsk`. They read through connectors and write only to `data/inbox/` and `data/state/`.
+- **Read-only:** headless runs use `--permission-mode dontAsk`. They read through connectors and write only to `data/inbox/`. The ingest script then saves evidence and state.
 - **Missed runs:** `--on-missed notify|catch-up`. `notify` (the default) sends a notification and collects nothing. `catch-up` collects when the machine wakes, at low priority. No data is lost either way, because the next run starts from each source's cursor.
 - **Overhead:** every run pays a fixed cost to load your connectors and hooks. Measured on a trivial run, it was about $0.17 to $0.26 with a large number of MCP tools loaded, and less with fewer. Setup shows it when you pick a cadence.
 - **Logged in only:** runs happen only while you are logged in.
@@ -88,7 +88,7 @@ Verification status:
 
 | OS | Mechanism | Status |
 |---|---|---|
-| macOS | launchd LaunchAgent | Verified |
+| macOS | launchd LaunchAgent | Headless collection verified under launchd; the installer not yet verified end to end |
 | Linux | systemd user timer, cron fallback | Implemented and unit-tested, not verified on a real machine |
 | Windows | Task Scheduler | Implemented and unit-tested, not verified on a real machine |
 
@@ -103,9 +103,7 @@ Verification status:
 
 1. Codex CLI support
 2. Antigravity CLI support
-3. Phase C: plugin publishing
-
-See the design spec, section 17.
+3. Plugin publishing: install from a marketplace, with your data kept in a workspace folder you choose (`BRAGSTASH_HOME`)
 
 ## Development and license
 
