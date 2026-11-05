@@ -25,7 +25,7 @@
       "url": "https://docs.google.com/document/d/pricing-launch-plan",
       "date": "2025-10-11",
       "updated_at": "2025-10-20T13:15:00Z",
-      "summary": "Added the rollout order and the rollback step to the shared plan after reviewing it with the checkout team.",
+      "summary": "Flagged in a comment that the plan had no rollback step; the author added it. Reviewed the rollout order with the checkout team.",
       "related_keys": [
         "PRICE-118"
       ],
