@@ -8,6 +8,8 @@ uses_fields: [id, title, summary, impact, date, kind, role, dimensions, related_
 
 Run commands from the bragstash repo root.
 
+**Step 1, find the data folder.** Run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `profile`, `rubric`, `inbox`, `drafts`, `output`, `sources`, `set_up`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0, so it is safe before setup; `set_up: false` means run `/bragstash:setup`.
+
 1. Ask which piece of work, or which competency, the story is for. Find candidate records with `node scripts/select.mjs --type interview-stories` (add `--dimension <id>` or `--from`/`--to`). Show the top clusters and let the user choose. One piece of work seen in several tools is one cluster.
 2. Ask the questions the evidence cannot answer, one at a time: the situation and the stake, what was the user's own part, what was tried and why, the result, and what they would do differently (Reflection).
 3. Write the story as STAR+R, in the user's first person, short:

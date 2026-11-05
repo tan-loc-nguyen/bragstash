@@ -8,6 +8,8 @@ uses_fields: [id, source, scope, kind, role, title, url, date, updated_at, emplo
 
 Run commands from the bragstash repo root. Records go through a batch and `node scripts/ingest.mjs`. Never write to `data/evidence/`.
 
+**Step 1, find the data folder.** Run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `profile`, `rubric`, `inbox`, `drafts`, `output`, `sources`, `set_up`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0, so it is safe before setup; `set_up: false` means run `/bragstash:setup`.
+
 1. Ask what happened, in the user's words: what they did, and what it changed. Ask for the date (default today) and who was involved (kept locally, never in the summary).
 2. Write an aggregate, not a transcript:
    - `title` up to 300 characters, `summary` up to 400 characters: what the user did.

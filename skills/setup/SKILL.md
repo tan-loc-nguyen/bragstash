@@ -7,6 +7,8 @@ description: "First-time setup, re-runnable: data folder, profile, connectors, r
 
 Run commands from the bragstash repo root. Every step can be re-run; show what already exists and ask before changing it. Never overwrite a file the user edited without asking.
 
+**Step 1, find the data folder.** Run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `profile`, `rubric`, `inbox`, `drafts`, `output`, `sources`, `set_up`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0, so it is safe before setup; `set_up: false` means run `/bragstash:setup`.
+
 ## 1. Environment
 
 Check that `node_modules/` exists (otherwise tell the user to run `npm install`) and that `node --version` is 24 or newer.

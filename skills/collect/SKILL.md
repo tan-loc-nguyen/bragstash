@@ -39,7 +39,13 @@ Interactive only: `node scripts/runs.mjs begin --mode interactive`. If it exits 
 
 In `--scheduled` mode skip this step.
 
-Read `profile.yml` in the data root: its `sources` list gives each `source` name, `scopes` and `connector`. If an argument names a source, run only that one. If the profile is missing: interactive mode tells the user to run `/bragstash:setup` and stops (after `end`). In `--scheduled` mode never prompt: run `node scripts/runs.mjs source current runner --status failed --error "not set up"` and exit.
+**Find the data folder first.** Run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `profile`, `inbox`, `set_up`, `sources`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0. Its `sources` list gives each `source` name and its `scopes`; the connector for each is in `profile.yml` (read it at the printed `profile` path).
+
+Decide from the printed paths:
+
+- **`set_up` is false** (no valid profile or rubric): interactive mode tells the user to run `/bragstash:setup` and stops (after `end`). In `--scheduled` mode never prompt: run `node scripts/runs.mjs source current runner --status failed --error "not set up"` and exit.
+- **`set_up` is true but `sources` is empty**: there is nothing to collect. Report nothing as failed (no `runs.mjs source ... --status failed`), end the run cleanly (interactive: `end` as usual; `--scheduled`: just finish), and in interactive mode suggest `/bragstash:setup` to add sources.
+- Otherwise, if an argument names a source, run only that one.
 
 ### 2. Per source
 
@@ -72,7 +78,7 @@ Skipping means: `node scripts/runs.mjs source <run_id|current> <source> --status
 
 **e. Truncation.** If the connector reported truncated or incomplete results, or you could not read the whole window, set `"complete": false` in that window's batch. `complete` is `true` only if that window's fetch was not truncated. Nothing advances when `complete` is false, so the next run restarts at `covered_to`; never claim `true` for a window you could not read in full.
 
-**f. Stage.** Write the batch to `data/inbox/<source>-<scope-slug>-<window-from>-<timestamp>.json` (use the data root, which is `BRAGSTASH_HOME` if set). `<scope-slug>` is the scope lowercased with each run of `[^a-z0-9]+` replaced by `-`; `<window-from>` is the window start date (`YYYY-MM-DD`); `<timestamp>` is the `now` value from `cursor.mjs now` (ISO, with milliseconds), with `:` replaced by `-` so it is a valid filename. Shape:
+**f. Stage.** Write the batch to `<inbox>/<source>-<scope-slug>-<window-from>-<timestamp>.json` (`<inbox>` is the `inbox` path printed by `cursor.mjs paths`). `<scope-slug>` is the scope lowercased with each run of `[^a-z0-9]+` replaced by `-`; `<window-from>` is the window start date (`YYYY-MM-DD`); `<timestamp>` is the `now` value from `cursor.mjs now` (ISO, with milliseconds), with `:` replaced by `-` so it is a valid filename. Shape:
 
 ```json
 { "op": "records", "source": "github", "scope": "northwind/pricing-api",

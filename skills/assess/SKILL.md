@@ -8,6 +8,8 @@ uses_fields: [id, dimensions, kind, date, title, source]
 
 Run commands from the bragstash repo root.
 
+**Step 1, find the data folder.** Run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `profile`, `rubric`, `inbox`, `drafts`, `output`, `sources`, `set_up`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0, so it is safe before setup; `set_up: false` means run `/bragstash:setup`.
+
 1. Run `node scripts/index.mjs`. It prints `{records, by_dimension, by_kind}` and refreshes `data/state/index.json`. Exit 3 means run `/bragstash:setup`.
 2. Read `data/profile.yml` and `data/rubric.yml`. Ask which level to assess against; default to `target_level` if set, else `level`. It must be one of the rubric `levels`.
 3. For each rubric dimension show the criteria for that level and the evidence count from `by_dimension`. A dimension with no records is a gap.
