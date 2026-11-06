@@ -32,17 +32,17 @@ async function run(batches) {
   return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8'))['notion|Pricing wiki'] ?? null : null;
 }
 
-// examples/profile.yml has collect_from 2025-06-01.
-const W1 = { from: '2025-06-01T00:00:00Z', to: '2025-09-01T00:00:00Z' };
-const W2 = { from: '2025-09-01T00:00:00Z', to: '2025-11-30T00:00:00Z' };
+// examples/profile.yml has collect_from 2025-10-01.
+const W1 = { from: '2025-10-01T00:00:00Z', to: '2025-10-20T00:00:00Z' };
+const W2 = { from: '2025-10-20T00:00:00Z', to: '2025-11-30T00:00:00Z' };
 
 describe('ingest enforces coverage-contiguous cursors', () => {
   it('older complete:false + newer complete:true does not move the cursor', async () => {
-    const entry = await run([mk(1, '2025-07-05T00:00:00Z', false, W1), mk(2, '2025-11-20T00:00:00Z', true, W2)]);
+    const entry = await run([mk(1, '2025-10-05T00:00:00Z', false, W1), mk(2, '2025-11-20T00:00:00Z', true, W2)]);
     expect(entry).toBeNull();
   });
   it('contiguous complete windows advance covered_to', async () => {
-    const entry = await run([mk(1, '2025-07-05T00:00:00Z', true, W1), mk(2, '2025-11-20T00:00:00Z', true, W2)]);
+    const entry = await run([mk(1, '2025-10-05T00:00:00Z', true, W1), mk(2, '2025-11-20T00:00:00Z', true, W2)]);
     expect(entry.covered_to).toBe('2025-11-30T00:00:00.000Z');
   });
 });

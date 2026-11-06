@@ -3,7 +3,7 @@ role: Software Engineer
 level: L2
 target_level: L3
 employer: northwind
-collect_from: "2025-06-01"
+collect_from: "2025-10-01"
 confidential_terms:
   - Project Falcon
 confidential_domains:

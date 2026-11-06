@@ -7,6 +7,8 @@ description: "Check the bragstash setup end to end, including git safety, schema
 
 Run commands from the bragstash repo root.
 
+**Step 1, find the data folder.** Run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `profile`, `rubric`, `inbox`, `drafts`, `output`, `sources`, `set_up`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0, so it is safe before setup; `set_up: false` means run `/bragstash:setup`.
+
 1. Run `node scripts/doctor.mjs`. It exits 1 when any check is `fail`, which is expected output, not an error to retry. Show every check as `ok`, `warn` or `fail` with its message, `fail` first.
 2. Explain what to do for each non-ok check:
    - `git-tracked-data` fail: `git rm --cached` the listed files. Data must never be committed. A warn means this is not a git checkout, so git cannot protect `data/`.

@@ -9,6 +9,8 @@ uses_fields: [id, title, summary, impact, date, kind, role, dimensions, related_
 
 Run commands from the bragstash repo root. Every document passes `node scripts/check-output.mjs` before it is saved. There is no way around that step: never write into `data/output/` yourself.
 
+**Step 1, find the data folder.** Run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `profile`, `rubric`, `inbox`, `drafts`, `output`, `sources`, `set_up`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0, so it is safe before setup; `set_up: false` means run `/bragstash:setup`.
+
 ## 1. Pick the type and the inputs
 
 - The type is a template name. List them from `templates/*.md` and `data/templates/*.md` (the user's own win on a name clash) by reading each file's frontmatter `name` and `description`. If the user gave no type, show the list and ask.

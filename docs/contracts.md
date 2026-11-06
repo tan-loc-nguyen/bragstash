@@ -53,6 +53,7 @@ Owned by Phase 0. Changes go through the orchestrator.
 | `node scripts/ingest.mjs <batch>` | `{batch, op, source, scope, new, updated, unchanged, rejected:[{index,id,errors}], redactions, quarantined:[id], cursor:{advanced, high_watermark, covered_to, gap?, future_window?}}`. `covered_to` is capped at `min(window.to, now, rejected-cap)`; a `window.to` more than 5 min ahead of the clock does not advance and sets `future_window:true`. A first window (no coverage) is contiguous when its calendar day is not after `collect_from`. Manual and past-review batches never touch a cursor: `cursor:{advanced:false, applicable:false}`. |
 | `node scripts/cursor.mjs since <source> <scope>` | `{source, scope, since, covered_to}` (`since` always full ISO: the watermark minus the overlap, or `<collect_from>T00:00:00Z` if no cursor; `covered_to` ISO or null) |
 | `node scripts/cursor.mjs now` | `{now}` (ISO). The only clock the collect skill uses for `window.to`, `collected_at` and batch names; `date` is denied in scheduled runs. |
+| `node scripts/cursor.mjs paths` | `{data_root, set_up, profile, rubric, inbox, drafts, output, sources:[{source, scopes}]}`. All paths absolute, honouring `BRAGSTASH_HOME`. `set_up` is true only when `profile.yml` and `rubric.yml` both exist and validate. `sources` is from the profile, else `[]`. Always exits 0, never 3, so it is safe before setup. Every skill that touches data files runs it first and never uses `printenv`/`echo`/`ls` or `<repo>/data` to find the data folder. |
 | `node scripts/index.mjs` | `{records, by_dimension:{}, by_kind:{}}` (also writes `state/index.json`) |
 | `node scripts/tag.mjs` | `{retagged}` (re-applies rubric rules to all evidence, via the ingest code path) |
 | `node scripts/validate.mjs` | `{ok, errors:[{path, problems}], secret_findings, tracked_data_files:[], warnings?:[string]}`. Outside a git checkout (no `.git`), `tracked_data_files` is `[]` and `warnings` is `["not a git checkout: git safety not checked"]`; that alone does not fail. |
@@ -69,6 +70,8 @@ Owned by Phase 0. Changes go through the orchestrator.
 | `node scripts/doctor.mjs [--reconcile]` | `{checks:[{id, status:"ok"\|"warn"\|"fail", message}]}` |
 | `node scripts/init-data.mjs` | `{created:[paths], hooks_path}` |
 | `node scripts/session-notice.mjs` (the plugin's `SessionStart` hook, `hooks/hooks.json`) | Not JSON: one line of text on stdout when `runs.unacked()` is non-empty (failed source names, missed runs, quarantine count; never log error text), else nothing. Always exits 0, never throws, no `child_process`. |
+
+**Collect with no sources.** `paths.set_up` false is the not-set-up path (`runner --status failed --error "not set up"` when scheduled). `set_up` true with `sources: []` is not a failure: nothing is reported as failed, the run ends cleanly, and interactive mode suggests `/bragstash:setup`.
 
 **Who owns a run:**
 - Interactive collect calls `begin` and `end` itself.

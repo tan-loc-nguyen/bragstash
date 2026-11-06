@@ -44,6 +44,20 @@ describe('source guides and example batches', () => {
         expect(out.quarantined).toEqual([]);
         expect(out.new).toBeGreaterThan(0);
       });
+      it('starts at collect_from, so the cursor advances with no gap', async () => {
+        const b = JSON.parse(fs.readFileSync(file, 'utf8'));
+        expect(b.window.from).toBe('2025-10-01T00:00:00Z');
+        const home = fs.mkdtempSync(join(os.tmpdir(), 'bragstash-p5-'));
+        fs.copyFileSync(join(root, 'examples', 'rubric.yml'), join(home, 'rubric.yml'));
+        fs.copyFileSync(join(root, 'examples', 'profile.yml'), join(home, 'profile.yml'));
+        fs.mkdirSync(join(home, 'inbox'), { recursive: true });
+        const dest = join(home, 'inbox', `${family}.json`);
+        fs.copyFileSync(file, dest);
+        process.env.BRAGSTASH_HOME = home;
+        const out = await ingestBatch(dest);
+        expect(out.cursor.advanced).toBe(true);
+        expect(out.cursor.gap).toBeFalsy();
+      });
     });
   }
 });

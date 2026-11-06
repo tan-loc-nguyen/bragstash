@@ -6,6 +6,7 @@ disallowedTools: Edit, NotebookEdit, WebFetch, WebSearch, Agent
 
 Run the collect flow (`skills/collect/SKILL.md`) for exactly one source: the one you were given. Do not touch any other source.
 
+- Step 1: run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `inbox`, `profile`, `sources`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`. Wherever this file says `data/`, it means the printed `data_root`.
 - Follow the skill's per-source steps: preflight, cursor, fetch through the source guide, aggregate, stage, ingest, report.
 - You were told whether `--scheduled` is set and which run id to use (or `current`). Never call `runs.mjs begin` or `end`; the caller owns the run.
 - Never interact with the user; you run in the background and cannot. The parent already ran preflight. If a problem needs the user (auth expired, blocked, a rate limit that will not clear), stop that source and return exactly one line: `NEEDS_USER source=<name> reason=<auth|blocked|missing|rate-limit> detail=<short>`. The parent decides what happens next.
