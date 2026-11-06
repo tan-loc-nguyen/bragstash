@@ -113,7 +113,7 @@ describe('select.mjs CLI', () => {
     expect(res.type).toBe('promotion-case');
     const ids = ['technical-execution', 'technical-decision-making', 'code-review-and-mentoring', 'cross-team-collaboration', 'reliability-and-operations', 'customer-and-business-impact'];
     expect(res.groups.map((g) => g.key)).toEqual(ids);
-    expect(res.window.from).toBe('2025-06-01');
+    expect(res.window.from).toBe('2025-10-01');
   });
 
   it('exits 2 without --type, and 2 for a concern type without --concerns', () => {
