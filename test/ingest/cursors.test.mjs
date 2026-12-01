@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sinceFor, advance } from '../../scripts/lib/cursors.mjs';
+import { sinceFor, advance, sixMonthsBefore } from '../../scripts/lib/cursors.mjs';
 
 const cur = (hw) => ({ 'github|acme/api': { high_watermark: hw, backfill: { next_window_to: null } } });
 
@@ -27,5 +27,16 @@ describe('cursors', () => {
     const after = advance(before, 'github', 'acme/api', '2025-11-05T00:00:00Z');
     expect(before['github|acme/api'].high_watermark).toBe('2025-11-01T00:00:00Z');
     expect(after['github|acme/api'].backfill.next_window_to).toBe('2025-06-01T00:00:00Z');
+  });
+});
+
+describe('sixMonthsBefore', () => {
+  it.each([
+    ['2026-12-02', '2026-06-02'],
+    ['2026-08-31', '2026-02-28'],
+    ['2028-08-31', '2028-02-29'],
+    ['2026-03-15', '2025-09-15'],
+  ])('%s -> %s, clamped to the end of a shorter month', (today, expected) => {
+    expect(sixMonthsBefore(today)).toBe(expected);
   });
 });

@@ -1,9 +1,10 @@
 import { runCli, UsageError } from './lib/cli.mjs';
 import { loadProfile, loadRubric } from './lib/config.mjs';
 import { dataRoot, dataPath } from './lib/paths.mjs';
-import { loadCursors, sinceFor, coveredFor } from './lib/cursors.mjs';
+import { loadCursors, sinceFor, coveredFor, coveredFromFor, olderRangeFor, sixMonthsBefore } from './lib/cursors.mjs';
+import { localDate } from './lib/select-core.mjs';
 
-const USAGE = 'usage: node scripts/cursor.mjs since <source> <scope> | now | paths';
+const USAGE = 'usage: node scripts/cursor.mjs since <source> <scope> | now | paths | default-from';
 
 runCli(async () => {
   const [cmd, source, scope, ...rest] = process.argv.slice(2);
@@ -12,10 +13,18 @@ runCli(async () => {
   // Where the data folder is, so an agent never has to guess (printenv/echo are denied in scheduled runs).
   // Never throws and never exits 3: safe before setup.
   if (cmd === 'paths' && !source) return await describePaths();
+  // The collect_from setup offers when the user picks no date: six months back, counted by code, not by the agent.
+  if (cmd === 'default-from' && !source) return { collect_from: sixMonthsBefore(localDate()) };
   if (cmd !== 'since' || !source || !scope || rest.length) throw new UsageError(USAGE);
   const profile = await loadProfile();
   const cursors = await loadCursors();
-  return { source, scope, since: sinceFor(cursors, source, scope, profile.collect_from), covered_to: coveredFor(cursors, source, scope) };
+  return {
+    source, scope,
+    since: sinceFor(cursors, source, scope, profile.collect_from),
+    covered_to: coveredFor(cursors, source, scope),
+    covered_from: coveredFromFor(cursors, source, scope),
+    older: olderRangeFor(cursors, source, scope, profile.collect_from),
+  };
 });
 
 async function describePaths() {

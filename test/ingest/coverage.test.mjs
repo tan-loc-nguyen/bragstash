@@ -109,3 +109,90 @@ describe('coverage-contiguous cursor', () => {
     expect(s.cursor).toMatchObject({ advanced: false, gap: true });
   });
 });
+
+// Moving collect_from earlier after a first collection: the older range is fetched newest window first.
+describe('the older range when collect_from moves earlier', () => {
+  const since = () => JSON.parse(spawnSync(process.execPath, [join(root, 'scripts', 'cursor.mjs'), 'since', 'github', 'northwind/api'], { encoding: 'utf8', env: { ...process.env, BRAGSTASH_HOME: home } }).stdout);
+  const setCollectFrom = async (day) => {
+    const p = join(home, 'profile.yml');
+    await fs.writeFile(p, (await fs.readFile(p, 'utf8')).replace(/collect_from: \S+/, `collect_from: ${day}`));
+  };
+  // First collection from 2025-04-01, then the user widens to 2025-01-01.
+  const startAtApril = async () => {
+    await setCollectFrom('2025-04-01');
+    await send([rec(2, '2025-05-10')], { window: W2 });
+    await setCollectFrom('2025-01-01');
+  };
+
+  it('the first window records where coverage starts', async () => {
+    await send([rec(1, '2025-02-10')], { window: W1 });
+    expect((await entry()).covered_from).toBe('2025-01-01T00:00:00.000Z');
+    expect(since()).toMatchObject({ covered_from: '2025-01-01T00:00:00.000Z', older: null });
+  });
+
+  it('since reports the unfetched older range once collect_from is earlier than coverage', async () => {
+    await startAtApril();
+    expect(since()).toMatchObject({ covered_from: '2025-04-01T00:00:00.000Z', older: { from: '2025-01-01T00:00:00Z', to: '2025-04-01T00:00:00.000Z' } });
+  });
+
+  it('a complete older window that reaches coverage moves covered_from back, and nothing else', async () => {
+    await startAtApril();
+    const before = await entry();
+    const s = await send([rec(1, '2025-02-10')], { window: W1 });
+    expect(s.cursor).toMatchObject({ advanced: true, older: true, covered_from: '2025-01-01T00:00:00.000Z', covered_to: before.covered_to, high_watermark: before.high_watermark });
+    expect(await entry()).toMatchObject({ covered_from: '2025-01-01T00:00:00.000Z', covered_to: before.covered_to, high_watermark: before.high_watermark });
+    expect(since().older).toBeNull();
+  });
+
+  it('newest window first: each window extends coverage, so an interrupted walk resumes', async () => {
+    await startAtApril();
+    await send([rec(1, '2025-03-01')], { window: win('2025-02-15', '2025-04-01') });
+    expect((await entry()).covered_from).toBe('2025-02-15T00:00:00.000Z');
+    expect(since().older).toMatchObject({ from: '2025-01-01T00:00:00Z', to: '2025-02-15T00:00:00.000Z' });
+    await send([rec(3, '2025-01-20')], { window: win('2025-01-01', '2025-02-15') });
+    expect((await entry()).covered_from).toBe('2025-01-01T00:00:00.000Z');
+  });
+
+  it('an older window that does not reach coverage saves its records but extends nothing', async () => {
+    await startAtApril();
+    const s = await send([rec(1, '2025-01-20')], { window: win('2025-01-01', '2025-02-15') });
+    expect(s).toMatchObject({ new: 1 });
+    expect(s.cursor).toMatchObject({ advanced: false, gap: true, older: true, covered_from: '2025-04-01T00:00:00.000Z' });
+  });
+
+  it('a truncated or partly rejected older window extends nothing', async () => {
+    await startAtApril();
+    expect((await send([rec(1, '2025-02-10')], { window: W1, complete: false })).cursor).toMatchObject({ advanced: false, covered_from: '2025-04-01T00:00:00.000Z' });
+    const bad = { ...rec(4, '2025-03-01'), lines: 10 };
+    const s = await send([rec(1, '2025-02-10'), bad], { window: W1 });
+    expect(s.rejected).toHaveLength(1);
+    expect(s.cursor).toMatchObject({ advanced: false, covered_from: '2025-04-01T00:00:00.000Z' });
+  });
+
+  it('an old item updated recently never moves the forward cursor', async () => {
+    await startAtApril();
+    const before = await entry();
+    await send([rec(1, '2025-09-30')], { window: W1 }); // created in the older range, edited much later
+    expect((await entry()).high_watermark).toBe(before.high_watermark);
+  });
+
+  it('a cursor from before covered_from existed offers no older range', async () => {
+    await fs.mkdir(join(home, 'state'), { recursive: true });
+    await fs.writeFile(join(home, 'state', 'cursors.json'), JSON.stringify({ 'github|northwind/api': { high_watermark: '2025-04-01T00:00:00.000Z', covered_to: '2025-04-01T00:00:00.000Z', backfill: { next_window_to: null } } }));
+    expect(since()).toMatchObject({ covered_from: null, older: null });
+  });
+});
+
+describe('cursor.mjs default-from', () => {
+  const run = (...args) => spawnSync(process.execPath, [join(root, 'scripts', 'cursor.mjs'), 'default-from', ...args], { encoding: 'utf8' });
+  it('prints the date six months before today', () => {
+    const r = run();
+    expect(r.status).toBe(0);
+    const { collect_from } = JSON.parse(r.stdout);
+    expect(collect_from).toMatch(/^\d{4}-\d\d-\d\d$/);
+    const days = (Date.now() - Date.parse(`${collect_from}T12:00:00`)) / 86400000;
+    expect(days).toBeGreaterThan(178);
+    expect(days).toBeLessThan(186);
+  });
+  it('takes no arguments', () => expect(run('extra').status).toBe(2));
+});

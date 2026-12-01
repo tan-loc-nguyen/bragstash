@@ -101,7 +101,7 @@ describe('no raw content persisted', () => {
 
   it.each(['url', 'scope', 'id'])('a hit in %s quarantines the record instead of redacting it', async (field) => {
     const base = record({ n: 1 });
-    const bad = { ...base, [field]: field === 'id' ? 'github:northwind/api#SECRET' : `${base[field]}/SECRET` };
+    const bad = { ...base, [field]: field !== 'id' ? `${base[field]}/SECRET` : 'github:northwind/api#SECRET' };
     const s = await ingestBatch(await writeBatch(home, 'a.json', batch([bad])), { scan: secretScan });
     expect(s.quarantined).toEqual([field === 'id' ? '[REDACTED:test-rule]' : bad.id]);
     expect(JSON.stringify(s)).not.toContain('SECRET');
@@ -141,7 +141,7 @@ describe('cursor and rejected records', () => {
     const good = record({ n: 1, updated_at: '2025-11-10T00:00:00Z' });
     const bad = record({ n: 2, updated_at: '2025-11-05T00:00:00Z', dimensions: ['nope'] });
     const s = await ingestBatch(await writeBatch(home, 'a.json', batch([good, bad])), { scan: cleanScan });
-    expect(s.cursor).toEqual({ advanced: true, high_watermark: '2025-11-04T23:59:59.999Z', covered_to: '2025-11-04T23:59:59.999Z' });
+    expect(s.cursor).toEqual({ advanced: true, high_watermark: '2025-11-04T23:59:59.999Z', covered_to: '2025-11-04T23:59:59.999Z', covered_from: '2025-01-01T00:00:00.000Z' });
   });
   it('does not advance when a rejected record has no parseable updated_at', async () => {
     const good = record({ n: 1, updated_at: '2025-11-10T00:00:00Z' });

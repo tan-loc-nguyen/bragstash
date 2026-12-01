@@ -98,3 +98,37 @@ export function advance(cursors, source, scope, maxUpdatedAt) {
     [k]: { backfill: { next_window_to: null }, ...entry, high_watermark: new Date(incoming).toISOString() },
   };
 }
+
+// covered_from: where the contiguous covered range starts. It only moves back, when an older window reaches it.
+export function extendFrom(cursors, source, scope, from) {
+  const k = key(source, scope);
+  const entry = cursors[k];
+  const incoming = Date.parse(from);
+  if (Number.isNaN(incoming)) return cursors;
+  if (entry?.covered_from && Date.parse(entry.covered_from) <= incoming) return cursors;
+  return { ...cursors, [k]: { backfill: { next_window_to: null }, ...entry, covered_from: new Date(incoming).toISOString() } };
+}
+
+export const coveredFromFor = (cursors, source, scope) => cursors[key(source, scope)]?.covered_from ?? null;
+
+// A window that starts before covered_from fetches older history (collect_from was moved earlier).
+export const isOlderWindow = (entry, windowFrom) => Boolean(entry?.covered_from) && Date.parse(windowFrom) < Date.parse(entry.covered_from);
+
+// The range between collect_from and the start of coverage that was never fetched, or null. Entries written before
+// covered_from existed have none, so they offer no older range.
+export function olderRangeFor(cursors, source, scope, collectFrom) {
+  const coveredFrom = coveredFromFor(cursors, source, scope);
+  if (!coveredFrom) return null;
+  const from = `${String(collectFrom).slice(0, 10)}T00:00:00Z`;
+  return Date.parse(from) < Date.parse(coveredFrom) ? { from, to: coveredFrom } : null;
+}
+
+// The default collect_from: six calendar months before `day` (YYYY-MM-DD), clamped to the end of a shorter month.
+export function sixMonthsBefore(day) {
+  const [y, m, d] = String(day).split('-').map(Number);
+  const year = m > 6 ? y : y - 1;
+  const month = m > 6 ? m - 6 : m + 6;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${year}-${pad(month)}-${pad(Math.min(d, last))}`;
+}

@@ -121,3 +121,25 @@ describe('example rubric', () => {
     expect(existsSync(join(root, 'examples', 'rubric.yml'))).toBe(true);
   });
 });
+
+describe('how far back to collect', () => {
+  it('setup asks the choice, names the 6-month default plainly, and gets the date from the script', () => {
+    const t = read('setup');
+    expect(t).toMatch(/since (they|you) joined/i);
+    expect(t).toContain('node "${CLAUDE_PLUGIN_ROOT}/scripts/cursor.mjs" default-from');
+    expect(t).toMatch(/if (the user|they) (do not|don't|does not|doesn't) pick[^.]*6 months/i);
+    expect(t).toMatch(/go further back later/i);
+    expect(t).not.toMatch(/widen it later/i);
+  });
+  it('collect fetches the older range newest window first, before the usual collection', () => {
+    const t = read('collect');
+    expect(t).toContain('`older`');
+    expect(t).toMatch(/newest window first/i);
+    expect(t).toMatch(/`older\.to`/);
+  });
+  it('the collector agent follows the same older-range rule', () => {
+    const t = readFileSync(join(root, 'agents', 'collector.md'), 'utf8');
+    expect(t).toContain('`older`');
+    expect(t).toMatch(/newest window first/i);
+  });
+});

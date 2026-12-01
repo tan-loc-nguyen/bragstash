@@ -63,7 +63,7 @@ Then, in Claude Code:
 /bragstash:generate promotion-case  # write a document from it
 ```
 
-Setup asks about your role and level, checks which connectors answer, and drafts a rubric with you from your company's ladder. You can run it again at any time. A connector that is missing, expired or blocked is reported, and you can skip that source.
+Setup asks about your role and level, how far back to collect (since you joined, or a recent date; the last 6 months if you don't pick), checks which connectors answer, and drafts a rubric with you from your company's ladder. You can go further back later, and only the older part is fetched. You can run it again at any time. A connector that is missing, expired or blocked is reported, and you can skip that source.
 
 Documents are saved as Markdown. Setup offers to install a browser once if you also want PDF export.
 

@@ -22,7 +22,11 @@ Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/init-data.mjs"`. It creates the `data/`
 ## 3. Profile
 
 Ask, then write `data/profile.yml` from the answers (never from `${CLAUDE_PLUGIN_ROOT}/examples/profile.yml`):
-- `name`, `role`, `level`, optionally `target_level`, `employer` (a short company id), `collect_from` (`YYYY-MM-DD`, how far back evidence starts).
+- `name`, `role`, `level`, optionally `target_level`, `employer` (a short company id).
+- `collect_from` (`YYYY-MM-DD`): how far back to collect. First run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cursor.mjs" default-from`; it prints the date 6 months back as `collect_from`. Never work the date out yourself. Then ask one question with two choices, and say what each costs before the user picks:
+  1. **Since they joined** the employer: ask for their start date. The first collection then reads their whole history there, which for a long tenure takes a while and uses a lot of their Claude quota.
+  2. **From a recent point**, such as their last performance review: ask for that date.
+  Show the 6-month date in the question as the default. If the user doesn't pick a date, use that 6 months default and say so plainly: "No date picked, so bragstash starts 6 months back, from <date>." Either way, tell them they can go further back later: run this step again with an earlier date, and the next `/bragstash:collect` fetches only the older part.
 - `confidential_terms`: project codenames, repo and channel names that must never appear in an external document. `confidential_domains`: internal domains. Seed both from the sources chosen in step 4.
 - `sources` is written in step 4.
 
@@ -73,4 +77,4 @@ Exporting a document to PDF (`/bragstash:generate`, `node "${CLAUDE_PLUGIN_ROOT}
 
 ## 8. First collection
 
-Warn first: the first collection backfills from `collect_from`, which can take a while and use a lot of the user's Claude quota for a long window. Offer to start with a shorter window (a later `collect_from`) and widen it later. If the user agrees, run `/bragstash:collect`. Finish by running `/bragstash:doctor`.
+Warn first: the first collection reads everything from `collect_from` to today, which can take a while and use a lot of the user's Claude quota for a long window. If they chose a long window, offer a later `collect_from` instead; going further back later fetches only the older part. If the user agrees, run `/bragstash:collect`. Finish by running `/bragstash:doctor`.

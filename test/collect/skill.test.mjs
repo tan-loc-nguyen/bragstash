@@ -38,8 +38,11 @@ describe('collect SKILL.md', () => {
     expect(skill).toMatch(/never call[^\n]*begin/i);
   });
   it('backfills oldest-first, window by window', () => {
-    expect(skill).toMatch(/oldest[- ]first/i);
-    expect(skill).not.toMatch(/newest[- ]first|newest window/i);
+    // D6: the forward walk is oldest-first. Only the older-range step (b2) walks back from the covered range.
+    const forward = skill.replace(/\*\*b2\. Older range\.\*\*[^\n]*/, '');
+    expect(forward).not.toBe(skill);
+    expect(forward).toMatch(/oldest[- ]first/i);
+    expect(forward).not.toMatch(/newest[- ]first|newest window/i);
     expect(skill).not.toMatch(/checkpoint/i);
   });
   it('runs preflight for every source before dispatching collectors', () => {

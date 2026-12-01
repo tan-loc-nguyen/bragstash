@@ -1,6 +1,6 @@
 {
   "name": "bragstash",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Collect aggregated work evidence into a local stash and generate evidence-backed career documents.",
   "license": "MIT",
   "type": "module",

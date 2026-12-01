@@ -9,7 +9,7 @@ import { readRecord, listRecords } from './evidence-read.mjs';
 import { scanText } from './secrets.mjs';
 import { mergeRecord, applyUpdate } from './merge.mjs';
 import { applyRules } from './tag-rules.mjs';
-import { loadCursors, saveCursors, withCursorLock, advance, advanceCovered, isContiguous } from './cursors.mjs';
+import { loadCursors, saveCursors, withCursorLock, advance, advanceCovered, isContiguous, extendFrom, isOlderWindow } from './cursors.mjs';
 import { writeRecord } from './evidence-write.mjs';
 
 const union = (a = [], b = []) => [...new Set([...a, ...b])];
@@ -205,6 +205,14 @@ export async function ingestBatch(batchPath, { scan = scanText, now = () => new 
     await withCursorLock(async () => {
       let cursors = await loadCursors();
       const before = cursors[key]?.high_watermark ?? null;
+      const save = async (next) => {
+        if (next === cursors) return;
+        await saveCursors(next);
+        cursors = next;
+        out.cursor.advanced = true;
+      };
+      const older = batch.op === 'records' && isOlderWindow(cursors[key], batch.window.from);
+      if (older) out.cursor.older = true;
       // Only a contiguous, complete records batch may move the cursor. A window that starts after the covered
       // range would hide the unfetched range for good, so it advances nothing.
       if (batch.complete && batch.op === 'records' && !res.blocked) {
@@ -212,24 +220,29 @@ export async function ingestBatch(batchPath, { scan = scanText, now = () => new 
         if (to > nowMs + FUTURE_SLACK_MS) {
           // A guessed or wrong clock: coverage must never run ahead of the real time.
           out.cursor.future_window = true;
+        } else if (older) {
+          // Older history (collect_from moved earlier), fetched newest window first: it extends coverage back only when it reaches covered_from,
+          // and with every record accepted. It never moves covered_to or the high watermark, so an old item that was
+          // edited recently cannot push the forward cursor past newer work.
+          if (to < Date.parse(cursors[key].covered_from)) out.cursor.gap = true;
+          else if (out.rejected.length === 0) await save(extendFrom(cursors, batch.source, batch.scope, batch.window.from));
         } else {
           const collectFrom = (await loadProfile()).collect_from;
           if (!isContiguous(cursors[key], batch.window.from, collectFrom)) {
             out.cursor.gap = true;
           } else {
+            const fresh = !cursors[key]?.covered_to && !cursors[key]?.high_watermark;
             const coveredTo = new Date(Math.min(to, nowMs, res.cap ?? Infinity)).toISOString();
             let next = advanceCovered(cursors, batch.source, batch.scope, coveredTo);
             next = advance(next, batch.source, batch.scope, res.maxUpdated);
-            if (next !== cursors) {
-              await saveCursors(next);
-              cursors = next;
-              out.cursor.advanced = true;
-            }
+            if (fresh) next = extendFrom(next, batch.source, batch.scope, batch.window.from); // where coverage starts
+            await save(next);
           }
         }
       }
       out.cursor.high_watermark = cursors[key]?.high_watermark ?? before;
       out.cursor.covered_to = cursors[key]?.covered_to ?? null;
+      out.cursor.covered_from = cursors[key]?.covered_from ?? null;
     });
   }
 
