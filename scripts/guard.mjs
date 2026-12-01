@@ -1,6 +1,7 @@
 // PreToolUse hook (defense in depth). Reads hook JSON on stdin; exit 2 + reason on stderr denies.
 // Malformed input or an internal error exits 0 with a warning: this must never brick the session.
-import { resolve, relative, isAbsolute, sep, posix } from 'node:path';
+import { resolve, relative, isAbsolute, sep, posix, basename } from 'node:path';
+import { homedir } from 'node:os';
 import { dataRoot, repoRoot } from './lib/paths.mjs';
 import { scanText } from './lib/secrets.mjs';
 
@@ -71,6 +72,25 @@ const READ_ONLY_SUBS = new Set(['status', 'diff', 'log', 'show']);
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const DANGEROUS_CONFIG = /^(?:alias\.|core\.worktree$|core\.hookspath$|include)/i;
 
+// The ways a command can name the data root: its absolute path, its `~` and `$HOME` forms when it is under
+// the home folder, and its folder name when that is a hidden folder such as the default `.bragstash`.
+function dataRootForms() {
+  const root = dataRoot();
+  const fwd = (p) => p.replace(/\\/g, '/');
+  const forms = [fwd(root)];
+  const rel = relative(homedir(), root);
+  if (rel && !rel.startsWith('..') && !isAbsolute(rel)) for (const h of ['~', '$HOME', '${HOME}']) forms.push(`${h}/${fwd(rel)}`);
+  return forms.map(norm);
+}
+const hiddenRootName = () => (basename(dataRoot()).startsWith('.') ? norm(basename(dataRoot())) : null);
+
+function mentionsDataRoot(command) {
+  // Both readings of a backslash: a Windows separator, or a shell escape hiding a name (`.brag\stash`).
+  const variants = [command.replace(/["']/g, '').replace(/\\/g, '/'), command.replace(/["'\\]/g, '')].map(norm);
+  const name = hiddenRootName();
+  return variants.some((c) => dataRootForms().some((f) => c.includes(f)) || (name !== null && c.split(/[\s/=;&|<>()]+/).some((seg) => seg === name)));
+}
+
 const inside = (child, parent) => {
   const rel = relative(norm(resolve(parent)), norm(resolve(child)));
   return rel === '' || !(rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel));
@@ -117,6 +137,15 @@ function checkGit(tokens, gi, ctx) {
   }
 }
 
+// The Bash checks protect this repo and the data root. An installed plugin's hook runs in every session, so in
+// the user's other projects they apply only to a command that names the data root. A command run from the repo,
+// from inside the data root or from a folder that contains it is always checked, and so is one with no cwd.
+function reachesBragstash(command, cwd) {
+  if (!cwd) return true;
+  if (inside(cwd, repoRoot()) || inside(cwd, dataRoot()) || inside(dataRoot(), cwd)) return true;
+  return mentionsDataRoot(command);
+}
+
 const normalize = (c) => c.replace(/["'\\]/g, '').replace(/\s+/g, ' ').trim();
 
 // Can this path segment (possibly a glob: * ? [..]) match the literal word?
@@ -139,7 +168,8 @@ function checkCd(tokens, cwd) {
     const target = tokens.slice(idx + 1).find((t) => !t.startsWith('-'));
     if (target === undefined) return;
     const t = target.replace(CLOSERS, '').replace(/\\/g, '/');
-    if (t.startsWith('~') || t.split('/').some((seg) => globMatches(seg, 'data')) || relToData(t, cwd) !== null || relToData(t, repoRoot()) !== null) {
+    const name = hiddenRootName();
+    if (t.startsWith('~') || t.split('/').some((seg) => globMatches(seg, 'data') || (name !== null && globMatches(seg, name))) || relToData(t, cwd) !== null || relToData(t, repoRoot()) !== null) {
       deny('cd/pushd into the data directory is denied.');
     }
   });
@@ -152,23 +182,27 @@ const REDIRECTION = /^(?:&>+|\d*[<>]+\|?)/;
 function globbedEvidence(text) {
   return text.split(' ').some((tok) => {
     const segs = tok.replace(REDIRECTION, '').split(/[/\\]/).filter((seg) => seg !== '' && seg !== '.');
-    return segs.some((seg, i) => i + 1 < segs.length && globMatches(seg, 'data') && globMatches(segs[i + 1], 'evidence'));
+    const roots = ['data', hiddenRootName()].filter(Boolean);
+    return segs.some((seg, i) => i + 1 < segs.length && roots.some((r) => globMatches(seg, r)) && globMatches(segs[i + 1], 'evidence'));
   });
 }
 
 function checkBash(input, cwd) {
   const command = input.command;
   if (typeof command !== 'string') return;
+  if (!reachesBragstash(command, cwd)) return;
   const normalized = normalize(command);
 
   // Shell writes into evidence/ are denied; only the plain ingest command may mention it.
-  const INGEST = /^\s*(?:\S*node(?:\.exe)?\s+)?\S*scripts\/ingest\.mjs\s+[\w./:-]+\s*$/i;
+  // The script path may be quoted (the skills run `node "${CLAUDE_PLUGIN_ROOT}/scripts/ingest.mjs"`), but never with
+  // `$` or a backtick inside, which would run a command substitution. The batch path may be quoted the same way.
+  const INGEST = /^\s*(?:\S*node(?:\.exe)?\s+)?(?:"[^"$`]*scripts\/ingest\.mjs"|\S*scripts\/ingest\.mjs)\s+(?:"[^"$`]+"|[\w./:-]+)\s*$/i;
   const isIngest = INGEST.test(command.replace(/\\/g, '/'));
   if (!isIngest) {
     const stripped = command.replace(/["'\\]/g, '').toLowerCase();
     const evidenceAbs = resolve(dataRoot(), 'evidence').replace(/\\/g, '/').toLowerCase();
     if (
-      (stripped.includes('data') && stripped.includes('evidence')) ||
+      ((stripped.includes('data') || mentionsDataRoot(command)) && stripped.includes('evidence')) ||
       /data[^\s/]*\/[^\s/]*[*?[]/.test(stripped) ||
       command.replace(/\\/g, '/').toLowerCase().includes(evidenceAbs) ||
       (cwd && inside(cwd, resolve(dataRoot(), 'evidence')))

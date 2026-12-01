@@ -25,6 +25,8 @@ const deps = (over = {}) => ({
   tracked: async () => [],
   hooksPath: async () => '.githooks',
   hookFile: async () => true,
+  dataRootGit: async () => ({ top: null }),
+  legacyData: async () => null,
   settings: async () => ({}),
   runScript: async (name) => over.scripts?.[name] ?? scripts[name],
   ...over,
@@ -34,7 +36,7 @@ const byId = (res, id) => res.checks.find((c) => c.id === id);
 describe('doctor', () => {
   it('reports every check id, all ok on a healthy setup', async () => {
     const res = await runDoctor(deps());
-    expect(res.checks.map((c) => c.id)).toEqual(['git-tracked-data', 'hooks-path', 'user-allow-rules', 'schema', 'example-config', 'rubric-rules', 'schedule', 'recent-runs', 'quarantine']);
+    expect(res.checks.map((c) => c.id)).toEqual(['git-tracked-data', 'hooks-path', 'data-root-git', 'legacy-data', 'user-allow-rules', 'schema', 'example-config', 'rubric-rules', 'schedule', 'recent-runs', 'quarantine']);
     expect(res.checks.every((c) => c.status === 'ok')).toBe(true);
   });
 
@@ -44,12 +46,39 @@ describe('doctor', () => {
     expect(byId(res, 'git-tracked-data').message).toContain('data/profile.yml');
   });
 
-  it('without a git checkout it warns instead of crashing', async () => {
-    const boom = async () => { throw new Error('fatal: not a git repository'); };
+  it('an installed plugin (no git checkout, data outside it) passes the repo git checks', async () => {
+    const boom = async () => { throw new Error('not a git checkout'); };
+    const res = await runDoctor(deps({ tracked: boom, hooksPath: boom }));
+    expect(byId(res, 'git-tracked-data').status).toBe('ok');
+    expect(byId(res, 'git-tracked-data').message).toMatch(/installed/);
+    expect(byId(res, 'hooks-path').status).toBe('ok');
+  });
+
+  it('without a git checkout but with data inside the plugin directory it warns', async () => {
+    process.env.BRAGSTASH_HOME = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'data');
+    const boom = async () => { throw new Error('not a git checkout'); };
     const res = await runDoctor(deps({ tracked: boom, hooksPath: boom }));
     expect(byId(res, 'git-tracked-data').status).toBe('warn');
     expect(byId(res, 'git-tracked-data').message).toMatch(/git checkout/);
     expect(byId(res, 'hooks-path').status).toBe('warn');
+  });
+
+  it('fails when the data root is inside a git repository that does not ignore it', async () => {
+    const res = await runDoctor(deps({ dataRootGit: async () => ({ top: '/Users/me/notes', ignored: false }) }));
+    expect(byId(res, 'data-root-git').status).toBe('fail');
+    expect(byId(res, 'data-root-git').message).toContain('/Users/me/notes');
+  });
+
+  it('is ok when the data root is inside a repository that ignores it, or outside any repository', async () => {
+    expect(byId(await runDoctor(deps({ dataRootGit: async () => ({ top: '/r', ignored: true }) })), 'data-root-git').status).toBe('ok');
+    expect(byId(await runDoctor(deps()), 'data-root-git').status).toBe('ok');
+  });
+
+  it('warns about data left in <repo>/data by an older version, and says how to keep using it', async () => {
+    const c = byId(await runDoctor(deps({ legacyData: async () => '/Users/me/bragstash/data' })), 'legacy-data');
+    expect(c.status).toBe('warn');
+    expect(c.message).toContain('/Users/me/bragstash/data');
+    expect(c.message).toContain('BRAGSTASH_HOME');
   });
 
   it('warns when core.hooksPath is not .githooks', async () => {

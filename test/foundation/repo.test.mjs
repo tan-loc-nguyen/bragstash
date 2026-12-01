@@ -45,6 +45,21 @@ describe('repo files', () => {
     expect(p.name).toBe('bragstash');
   });
 
+  it('the repo is its own marketplace, with one plugin at its root that matches plugin.json', () => {
+    const plugin = JSON.parse(readFileSync(join(root, '.claude-plugin', 'plugin.json'), 'utf8'));
+    const market = JSON.parse(readFileSync(join(root, '.claude-plugin', 'marketplace.json'), 'utf8'));
+    expect(market.name).toBe('bragstash');
+    expect(market.owner.name).toBeTruthy();
+    expect(market.plugins).toEqual([expect.objectContaining({ name: plugin.name, source: './' })]);
+  });
+
+  it('plugin.json carries the metadata `claude plugin validate --strict` asks for, and package.json shares its version', () => {
+    const plugin = JSON.parse(readFileSync(join(root, '.claude-plugin', 'plugin.json'), 'utf8'));
+    for (const k of ['version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords']) expect(plugin[k], k).toBeTruthy();
+    expect(plugin.author.name).toBeTruthy();
+    expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version).toBe(plugin.version);
+  });
+
   it('package.json requires node >=24', () => {
     const p = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     expect(p.engines.node).toBe('>=24');

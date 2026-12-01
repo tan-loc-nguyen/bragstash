@@ -5,11 +5,11 @@ description: "Show the bragstash menu and any collection runs that failed or wer
 
 # bragstash help
 
-Run commands from the bragstash repo root.
+Run each script exactly as written here, as `node "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.mjs"`; it works from any directory.
 
-**Step 1, find the data folder.** Run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `profile`, `rubric`, `inbox`, `drafts`, `output`, `sources`, `set_up`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0, so it is safe before setup; `set_up: false` means run `/bragstash:setup`.
+**Step 1, find the data folder.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cursor.mjs" paths` and use the paths it prints (`data_root`, `profile`, `rubric`, `inbox`, `drafts`, `output`, `sources`, `set_up`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0, so it is safe before setup; `set_up: false` means run `/bragstash:setup`.
 
-1. Run `node scripts/runs.mjs unacked`.
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/runs.mjs" unacked`.
 2. If `runs` is not empty, list each run first and say it needs attention: the run time, the sources with `status: failed` and their `error`, and any `missed` entry (a scheduled slot that did not run). Offer `/bragstash:runs` to read the history and acknowledge.
 3. Show the menu:
 
@@ -26,5 +26,6 @@ Run commands from the bragstash repo root.
 | `/bragstash:import-review` | Bring in a past performance review from `data/inputs/` |
 | `/bragstash:runs` | Collection run history and acknowledging failures |
 | `/bragstash:doctor` | Health check |
+| `/bragstash:uninstall` | Remove the scheduled job, and your stash if you choose, before uninstalling the plugin |
 
 Do not read evidence files. This skill only runs `runs.mjs unacked`.

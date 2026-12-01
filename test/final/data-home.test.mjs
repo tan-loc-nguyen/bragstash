@@ -4,9 +4,9 @@ import * as launchd from '../../scripts/lib/schedulers/launchd.mjs';
 import * as systemd from '../../scripts/lib/schedulers/systemd.mjs';
 import * as taskscheduler from '../../scripts/lib/schedulers/taskscheduler.mjs';
 import * as cron from '../../scripts/lib/schedulers/cron.mjs';
-import { jobDataHome } from '../../scripts/lib/schedulers/common.mjs';
 import { buildClaudeArgs } from '../../scripts/lib/claude-args.mjs';
 import { runDoctor } from '../../scripts/doctor.mjs';
+import { dataRoot } from '../../scripts/lib/paths.mjs';
 import { xmlUnescape } from '../schedule/helpers.mjs';
 
 const base = {
@@ -39,11 +39,6 @@ describe('F4 BRAGSTASH_HOME reaches the scheduled job', () => {
     expect(file(systemd.render(plain), /\.service$/)).not.toContain('BRAGSTASH_HOME');
     expect(cron.render(plain).files[0].content).not.toContain('BRAGSTASH_HOME');
     expect(file(taskscheduler.render(plain), /\.xml$/)).not.toContain('--home');
-  });
-  it('jobDataHome: set env wins, outside the repo counts, the default repo data dir does not', () => {
-    expect(jobDataHome('/r', '/r/data', undefined)).toBeNull();
-    expect(jobDataHome('/r', '/r/data', '/r/data')).toBe('/r/data');
-    expect(jobDataHome('/r', '/elsewhere/stash', undefined)).toBe('/elsewhere/stash');
   });
 });
 
@@ -90,11 +85,22 @@ describe('F4 doctor warns when the installed job points at another data root', (
     expect(c.status).toBe('warn');
     expect(c.message).toContain('/some/other/stash');
   });
-  it('is ok when the job uses the default data dir and none is set', async () => {
+  it('is ok when the job collects into the current data root', async () => {
     const saved = process.env.BRAGSTASH_HOME;
     delete process.env.BRAGSTASH_HOME;
     try {
-      expect((await check({ job_data_root: null })).status).toBe('ok');
+      expect((await check({ job_data_root: dataRoot() })).status).toBe('ok');
+    } finally {
+      if (saved !== undefined) process.env.BRAGSTASH_HOME = saved;
+    }
+  });
+  it('warns when the job carries no data root (installed by an older version)', async () => {
+    const saved = process.env.BRAGSTASH_HOME;
+    delete process.env.BRAGSTASH_HOME;
+    try {
+      const c = await check({ job_data_root: null });
+      expect(c.status).toBe('warn');
+      expect(c.message).toMatch(/re-run \/bragstash:schedule/);
     } finally {
       if (saved !== undefined) process.env.BRAGSTASH_HOME = saved;
     }

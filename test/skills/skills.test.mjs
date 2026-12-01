@@ -7,11 +7,11 @@ import { validateBatch, validateRecord } from '../../scripts/lib/schema.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const skillsDir = join(root, 'skills');
-const MINE = ['setup', 'schedule', 'tag', 'log', 'story', 'generate', 'assess', 'doctor', 'runs', 'import-review', 'help'];
+const MINE = ['setup', 'schedule', 'tag', 'log', 'story', 'generate', 'assess', 'doctor', 'runs', 'import-review', 'help', 'uninstall'];
 const read = (name) => readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8');
 
 describe('skills', () => {
-  it('has exactly the 12 skill folders (collect belongs to another phase)', () => {
+  it('has exactly the 13 skill folders (collect belongs to another phase)', () => {
     const dirs = readdirSync(skillsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
     for (const s of MINE) expect(dirs, s).toContain(s);
     expect(dirs.filter((d) => !MINE.includes(d) && d !== 'collect')).toEqual([]);
@@ -34,7 +34,7 @@ describe('skills', () => {
     expect(t).toMatch(/overhead/i);
     expect(t).toContain('init-data.mjs');
     expect(t).toMatch(/keep every existing `mapping`/);
-    expect(t).toContain('schedule.mjs on');
+    expect(t).toContain('schedule.mjs" on');
     expect(t).toMatch(/never write an empty `rule: \{\}`/i);
   });
 
@@ -53,11 +53,21 @@ describe('skills', () => {
     expect(t).toContain('"origin": "manual"');
   });
 
+  it('uninstall asks before deleting, deletes only through the script with the exact path, then hands over', () => {
+    const t = read('uninstall');
+    expect(t).toContain('node "${CLAUDE_PLUGIN_ROOT}/scripts/uninstall.mjs"');
+    expect(t).toContain('--delete-data --confirm');
+    expect(t).toMatch(/keep.*default/i);
+    expect(t).toMatch(/never delete .* yourself/i);
+    expect(t).toContain('claude plugin uninstall bragstash@bragstash');
+    expect(read('help')).toContain('/bragstash:uninstall');
+  });
+
   it('doctor runs doctor.mjs, runs shows list and ack, help shows unacked', () => {
-    expect(read('doctor')).toContain('node scripts/doctor.mjs');
-    expect(read('runs')).toContain('node scripts/runs.mjs list');
-    expect(read('runs')).toContain('node scripts/runs.mjs ack');
-    expect(read('help')).toContain('node scripts/runs.mjs unacked');
+    expect(read('doctor')).toContain('node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs"');
+    expect(read('runs')).toContain('node "${CLAUDE_PLUGIN_ROOT}/scripts/runs.mjs" list');
+    expect(read('runs')).toContain('node "${CLAUDE_PLUGIN_ROOT}/scripts/runs.mjs" ack');
+    expect(read('help')).toContain('node "${CLAUDE_PLUGIN_ROOT}/scripts/runs.mjs" unacked');
   });
 
   it('no skill writes to data/evidence', () => {

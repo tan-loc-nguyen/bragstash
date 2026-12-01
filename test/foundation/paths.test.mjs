@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { repoRoot, dataRoot, dataPath } from '../../scripts/lib/paths.mjs';
 
@@ -17,9 +18,10 @@ describe('paths', () => {
     expect(dataRoot()).toBe(join(root, 'somewhere', 'else'));
   });
 
-  it('dataRoot defaults to <repo>/data', () => {
+  it('dataRoot defaults to ~/.bragstash, outside the plugin directory', () => {
     delete process.env.BRAGSTASH_HOME;
-    expect(dataRoot()).toBe(join(repoRoot(), 'data'));
+    expect(dataRoot()).toBe(join(homedir(), '.bragstash'));
+    expect(dataRoot().startsWith(repoRoot())).toBe(false);
     expect(repoRoot()).toBe(root);
   });
 

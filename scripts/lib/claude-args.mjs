@@ -22,11 +22,13 @@ export function inboxRule(repo, dataRoot) {
 // Never add --bare, --setting-sources or --strict-mcp-config: they drop the claude.ai connectors.
 // The prompt comes first because --allowedTools and --disallowedTools are variadic.
 export function buildClaudeArgs(headless, repo, { dataRoot = defaultDataRoot() } = {}) {
+  // The skills run `node "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.mjs"`; the plugin dir is `repo`, joined with `/` as the skill text is.
+  const script = (name) => `Bash(node "${repo.replace(/[\\/]+$/, '')}/scripts/${name}.mjs" *)`;
   const allowed = [
     inboxRule(repo, dataRoot),
-    'Bash(node scripts/ingest.mjs *)',
-    'Bash(node scripts/cursor.mjs *)',
-    'Bash(node scripts/runs.mjs *)',
+    script('ingest'),
+    script('cursor'),
+    script('runs'),
     ...(headless.allowed_tools ?? []),
   ];
   const denied = headless.disallowed_tools ?? [];

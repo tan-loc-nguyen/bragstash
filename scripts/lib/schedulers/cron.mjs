@@ -11,7 +11,7 @@ export function render(opts) {
   const dow = weekdays.length === 7 ? '*' : weekdays.length === 5 ? '1-5' : weekdays.join(',');
   const log = joinAny(o.logDir, 'scheduled.log');
   const path = `PATH=${sq(`${o.nodePath.replace(/[\\/][^\\/]*$/, '')}:/usr/bin:/bin`)}`;
-  const line = `${minute} ${hour} * * ${dow} cd ${sq(o.repo)} && ${o.dataHome ? `BRAGSTASH_HOME=${sq(o.dataHome)} ` : ''}${path} nice -n 10 ${sq(o.nodePath)} ${sq(o.script)} >> ${sq(log)} 2>&1 ${MARK}`;
+  const line = `${minute} ${hour} * * ${dow} cd ${sq(o.workdir)} && ${o.dataHome ? `BRAGSTASH_HOME=${sq(o.dataHome)} ` : ''}${path} nice -n 10 ${sq(o.nodePath)} ${sq(o.script)} >> ${sq(log)} 2>&1 ${MARK}`;
   return { files: [{ path: 'crontab', content: `${line}\n` }] };
 }
 

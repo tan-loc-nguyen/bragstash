@@ -38,6 +38,13 @@ describe('pre-commit hook', () => {
     git('add', '-f', 'data/.gitkeep');
     expect(git('commit', '-m', 'keep').status).toBe(0);
   });
+  // npm's integrity hashes (sha512-<base64>) look like high-entropy secrets; the lockfile is exempt from the scan.
+  it('allows package-lock.json with integrity hashes', async () => {
+    const integrity = 'sha512-' + 'Qx7Lm2Pz9Kd4Rt8Vb3Nw6Hj1Ys5Fg0Ac'.repeat(3) + '==';
+    await put('package-lock.json', JSON.stringify({ packages: { 'node_modules/x': { integrity } } }, null, 2));
+    git('add', 'package-lock.json');
+    expect(git('commit', '-m', 'lock').status).toBe(0);
+  });
   it('allows a clean source file', async () => {
     await put('src/a.mjs', 'export const a = 1;\n');
     git('add', 'src/a.mjs');

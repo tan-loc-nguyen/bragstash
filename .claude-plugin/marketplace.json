@@ -1,0 +1,15 @@
+{
+  "name": "bragstash",
+  "description": "bragstash: a brag document that writes itself, from the tools you already work in.",
+  "owner": {
+    "name": "Tan Loc Nguyen",
+    "url": "https://www.tanlocnguyen.com"
+  },
+  "plugins": [
+    {
+      "name": "bragstash",
+      "source": "./",
+      "description": "Collect aggregated work evidence into a local stash and generate evidence-backed career documents."
+    }
+  ]
+}

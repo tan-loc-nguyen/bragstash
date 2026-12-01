@@ -23,16 +23,18 @@ describe('F1 clock source', () => {
   });
   it('the collect skill and collector agent use cursor.mjs now and never date', () => {
     for (const text of [read('skills', 'collect', 'SKILL.md'), read('agents', 'collector.md')]) {
-      expect(text).toContain('node scripts/cursor.mjs now');
+      expect(text).toContain('node "${CLAUDE_PLUGIN_ROOT}/scripts/cursor.mjs" now');
       expect(text).toMatch(/never (guess|call `date`)/i);
       expect(text).toContain('never call `date`');
     }
   });
 });
 
-describe('F12 collect runs from the repo root', () => {
-  it('collect/SKILL.md says to run every command from the repo root', () => {
-    expect(read('skills', 'collect', 'SKILL.md')).toMatch(/run every `node scripts\/\.\.\.` command from the repo root/i);
+describe('F12 collect runs its scripts from the plugin directory', () => {
+  it('collect/SKILL.md runs every script through ${CLAUDE_PLUGIN_ROOT}, from any directory', () => {
+    const t = read('skills', 'collect', 'SKILL.md');
+    expect(t).toContain('node "${CLAUDE_PLUGIN_ROOT}/scripts/');
+    expect(t).toMatch(/from any directory/i);
   });
 });
 

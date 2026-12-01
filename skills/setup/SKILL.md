@@ -5,23 +5,23 @@ description: "First-time setup, re-runnable: data folder, profile, connectors, r
 
 # Setup
 
-Run commands from the bragstash repo root. Every step can be re-run; show what already exists and ask before changing it. Never overwrite a file the user edited without asking.
+Run each script exactly as written here, as `node "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.mjs"`; it works from any directory. Every step can be re-run; show what already exists and ask before changing it. Never overwrite a file the user edited without asking.
 
-**Step 1, find the data folder.** Run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `profile`, `rubric`, `inbox`, `drafts`, `output`, `sources`, `set_up`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0, so it is safe before setup; `set_up: false` means run `/bragstash:setup`.
+**Step 1, find the data folder.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cursor.mjs" paths` and use the paths it prints (`data_root`, `profile`, `rubric`, `inbox`, `drafts`, `output`, `sources`, `set_up`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0, so it is safe before setup; `set_up: false` means run `/bragstash:setup`.
 
 ## 1. Environment
 
-Check that `node_modules/` exists (otherwise tell the user to run `npm install`) and that `node --version` is 24 or newer.
+Check that `node --version` is 24 or newer, and that `${CLAUDE_PLUGIN_ROOT}/node_modules/` exists. Claude Code installs it when the plugin is installed or updated; if it is missing, tell the user to update or reinstall the plugin (in a clone of the repo, run `npm install` there).
 
 ## 2. Data folder and hooks
 
-Run `node scripts/init-data.mjs`. It creates the `data/` layout only and never copies example files, so a fresh clone stays "not set up" until steps 3 and 5 write `data/profile.yml` and `data/rubric.yml`. It then sets `core.hooksPath` so the pre-commit hook is active. A `hooks_path` of `null` means this is not a git checkout; say git cannot protect `data/` then, and that the data root should stay outside any repository.
+Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/init-data.mjs"`. It creates the `data/` layout only and never copies example files, so a fresh clone stays "not set up" until steps 3 and 5 write `data/profile.yml` and `data/rubric.yml`. In a clone of the repo it also sets `core.hooksPath` so the pre-commit hook is active. A `hooks_path` of `null` is normal for an installed plugin, which is not a git checkout: the data root (`~/.bragstash` unless `BRAGSTASH_HOME` says otherwise) lives outside it, and `/bragstash:doctor` checks that no git repository could commit it.
 
-`examples/` holds fictional Northwind Labs files for reference only. `/bragstash:doctor` fails if your profile is still the example.
+`${CLAUDE_PLUGIN_ROOT}/examples/` holds fictional Northwind Labs files for reference only. `/bragstash:doctor` fails if your profile is still the example.
 
 ## 3. Profile
 
-Ask, then write `data/profile.yml` from the answers (never from `examples/profile.yml`):
+Ask, then write `data/profile.yml` from the answers (never from `${CLAUDE_PLUGIN_ROOT}/examples/profile.yml`):
 - `name`, `role`, `level`, optionally `target_level`, `employer` (a short company id), `collect_from` (`YYYY-MM-DD`, how far back evidence starts).
 - `confidential_terms`: project codenames, repo and channel names that must never appear in an external document. `confidential_domains`: internal domains. Seed both from the sources chosen in step 4.
 - `sources` is written in step 4.
@@ -34,8 +34,8 @@ Ask, then write `data/profile.yml` from the answers (never from `examples/profil
    - needs authentication: **re-authenticate** (point to the agent's connector settings, then re-check) or **skip**.
    - blocked (a permission or policy denies it): **retry** or **skip**.
    Skipping a source never stalls setup: leave it out of `sources` and `mapped_servers`, and continue. Do not invent a server.
-3. For each found tool, ask for its scopes: repos, Jira projects, Confluence spaces, Slack channels, Figma files. Each source maps to an adapter in `skills/collect/`.
-4. Write `sources` in `data/profile.yml`: `{source, scopes: [...], connector: <server name>}`. A source may also carry a `mapping` key: the field mapping the generic adapter (`skills/collect/sources/generic.md`) saved after the user confirmed it. When re-running this step and rewriting `sources`, keep every existing `mapping` unchanged. When adding a connector that is not a built-in source, offer to set up the generic adapter, which creates its `mapping` on the first collection; never invent a mapping here.
+3. For each found tool, ask for its scopes: repos, Jira projects, Confluence spaces, Slack channels, Figma files. Each source maps to an adapter in `${CLAUDE_PLUGIN_ROOT}/skills/collect/`.
+4. Write `sources` in `data/profile.yml`: `{source, scopes: [...], connector: <server name>}`. A source may also carry a `mapping` key: the field mapping the generic adapter (`${CLAUDE_PLUGIN_ROOT}/skills/collect/sources/generic.md`) saved after the user confirmed it. When re-running this step and rewriting `sources`, keep every existing `mapping` unchanged. When adding a connector that is not a built-in source, offer to set up the generic adapter, which creates its `mapping` on the first collection; never invent a mapping here.
 5. Write the read-only headless configuration `data/state/headless.json`:
 
 ```json
@@ -56,20 +56,20 @@ Ask, then write `data/profile.yml` from the answers (never from `examples/profil
 
 ## 5. Rubric
 
-Ask whether the user wants to paste or point to their company's leveling document, or start from the example rubric. Use `examples/rubric.yml` only when the user explicitly chooses to start from it; then replace `company` with theirs, and have the user confirm or edit every dimension before writing.
+Ask whether the user wants to paste or point to their company's leveling document, or start from the example rubric. Use `${CLAUDE_PLUGIN_ROOT}/examples/rubric.yml` only when the user explicitly chooses to start from it; then replace `company` with theirs, and have the user confirm or edit every dimension before writing.
 - From a document: draft `data/rubric.yml` with `company`, `levels` (all of them), and every `dimensions` entry as `{id (kebab-case, unique), name, criteria: {<level>: text}}`. Keep the company's own wording and its own dimension count.
 - Propose a `rule` for each dimension when a rule is clear: `kinds` (from `pr-authored, pr-reviewed, issue, doc, doc-comment, thread, praise, design, meeting, manual, past-review`), `roles` (`author, reviewer, contributor, mentioned, recipient`), `keywords`. Give each dimension a specific rule or omit `rule` entirely. Never write an empty `rule: {}` and never leave an empty `kinds`, `roles` and `keywords` set: an empty rule matches every record. A dimension with no rule is tagged only by `/bragstash:tag ai` or by hand.
-- Show the draft and get the user's agreement before writing. Then run `node scripts/tag.mjs` if evidence already exists.
+- Show the draft and get the user's agreement before writing. Then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/tag.mjs"` if evidence already exists.
 
 ## 6. Schedule (optional)
 
 Offer to turn the schedule on. Before the user picks a cadence, show this per-run overhead note: every scheduled run loads the user's MCP tools and hooks, which costs a fixed overhead of roughly $0.17 to $0.26 per trivial run when about 500 tools are loaded, and less with fewer. Denying unmapped servers (the `disallowed_tools` above) cut one measured setup from 533 tools to 109. So a daily run is a recurring cost; weekdays or weekly costs less.
 
-If they want it, ask both questions: the cadence and run time (default `02:00` local), and what to do about a missed run (`notify`, the default, or `catch-up` at wake at low priority; explain both as `/bragstash:schedule` does). Then run `node scripts/schedule.mjs on <cadence> --at <HH:MM> --on-missed <notify|catch-up>`, or hand over to `/bragstash:schedule`. Never write `schedule.json` by hand. Update `cadence` in `headless.json` to match.
+If they want it, ask both questions: the cadence and run time (default `02:00` local), and what to do about a missed run (`notify`, the default, or `catch-up` at wake at low priority; explain both as `/bragstash:schedule` does). Then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/schedule.mjs" on <cadence> --at <HH:MM> --on-missed <notify|catch-up>`, or hand over to `/bragstash:schedule`. Never write `schedule.json` by hand. Update `cadence` in `headless.json` to match.
 
 ## 7. PDF export (optional)
 
-Exporting a document to PDF (`/bragstash:generate`, `node scripts/pdf.mjs`) needs a browser once. Offer to run `npx playwright install chromium` now, or tell the user to run it the first time a PDF export says the browser is missing. Skip it if they only want Markdown.
+Exporting a document to PDF (`/bragstash:generate`, `node "${CLAUDE_PLUGIN_ROOT}/scripts/pdf.mjs"`) needs a browser once. Offer to run `node "${CLAUDE_PLUGIN_ROOT}/node_modules/playwright/cli.js" install chromium` now (the plugin's own Playwright, so the browser version matches), or tell the user to run it the first time a PDF export says the browser is missing. Skip it if they only want Markdown.
 
 ## 8. First collection
 

@@ -16,7 +16,9 @@ Owned by Phase 0. Changes go through the orchestrator.
   - `scripts/doctor.mjs`, which only spawns `node scripts/*.mjs` and `git`
   - `.githooks/pre-commit`, which spawns only `git` with fixed arguments
 - **`playwright` is imported only in `scripts/pdf.mjs`.**
-- Every user-data path comes from `scripts/lib/paths.mjs` `dataRoot()`, which honours `BRAGSTASH_HOME` and defaults to `<repo>/data`. Scripts never use `process.cwd()` to find the repo.
+- Every user-data path comes from `scripts/lib/paths.mjs` `dataRoot()`, which honours `BRAGSTASH_HOME` and defaults to `~/.bragstash`.
+  - **Amended for marketplace installs (0.2.0, owner sign-off):** the default was `<repo>/data`. An installed plugin runs from a versioned cache folder that Claude Code replaces on update, so data must live outside it. Scripts never use `process.cwd()` to find the repo.
+- Skills and agents run scripts as `node "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.mjs"` and name other plugin files through `${CLAUDE_PLUGIN_ROOT}`. Templates are read as files, where that variable is not filled in, so they name scripts without a runnable path (`select.mjs`).
 - `data/evidence/**` is written only by `scripts/ingest.mjs`. Every JSON write uses `writeJsonAtomic`.
 - **Raw fields rejected** at ingest: `body`, `content`, `text`, `diff`, `patch`, `transcript`, `html`, `markdown`.
 - **Volume fields rejected** at ingest: `additions`, `deletions`, `files_changed`, `changed_files`, `lines`, `loc`, `comments_count`, `comment_count`, `commits_count`, `review_count`.
@@ -30,6 +32,7 @@ Owned by Phase 0. Changes go through the orchestrator.
 - Citation syntax in drafts: `[[ev:<record-id>]]`.
 - **Banned phrases:** "passionate about", "leveraged", "spearheaded", "results-oriented", "proven track record", "best practices".
 - All hooks, guards and runners are Node. No `.sh` or `.ps1` files are committed.
+- The guard hook (`scripts/guard.mjs`) runs on every tool call in every session of an installed plugin. Its Write/Edit checks cover only paths inside the data root. Its Bash checks apply only when the hook input has no `cwd`, when `cwd` is inside the repo, inside the data root or a folder that contains it, or when the command names the data root (its absolute path, its `~`, `$HOME` and `${HOME}` forms, or its folder name when that is hidden, like `.bragstash`). Commands in the user's other projects pass untouched.
 - Tests live under `test/<area>/*.test.mjs` and make no network calls. Every test that touches data sets `BRAGSTASH_HOME` to an `fs.mkdtemp` directory.
 - Examples use the fictional company **"Northwind Labs"** and fictional people only.
 
@@ -64,10 +67,13 @@ Owned by Phase 0. Changes go through the orchestrator.
 | `node scripts/runs.mjs source <run_id\|current> <source> --status ok\|partial\|skipped\|failed [--new n --updated n --redactions n --quarantined n --error msg]` | `{ok:true}`. `current` means the most recent unfinished run. |
 | `node scripts/runs.mjs end <run_id>` / `list [--last 10]` / `unacked` / `ack` | `{run}` (releases the lock) / `{runs}` / `{runs}` / `{acked}` |
 | `node scripts/schedule.mjs on <daily\|weekdays\|weekly> [--at HH:MM] [--on-missed notify\|catch-up] \| off \| status` | `{installed, cadence, at, on_missed, next_run?, mechanism, logged_in_only:true}` |
-| `node scripts/run-scheduled.mjs [--home <dir>]` | `{run_id, status, per_source}`. `--home` sets `BRAGSTASH_HOME` (the Task Scheduler job passes it this way). |
+| `node scripts/run-scheduled.mjs [--home <dir>]` | `{run_id, status, per_source}`. `--home` sets `BRAGSTASH_HOME` (the Task Scheduler job passes it this way). Also exports `cli(argv)`, which the launcher calls. |
+| `node scripts/uninstall.mjs [--delete-data --confirm <data root>]` | `{schedule_removed, data_root, data_deleted, records, refused?, note?}`. Always runs `schedule off` first. Deletes the data root only with both flags, when `--confirm` resolves to exactly `dataRoot()`, the folder holds bragstash data, and it is not the filesystem root, a folder containing the home folder or one containing the plugin. A refusal deletes nothing and exits 1. The flags without each other exit 2. |
+| `node scripts/record-root.mjs` (a `SessionStart` hook) | Not JSON, prints nothing. Writes `state/plugin-root.json` when `state/` exists and the recorded root differs. Always exits 0. |
+| `<data root>/state/launcher.mjs` (copied from `scripts/launcher.mjs` by `schedule on`) | What the scheduled job runs. Node built-ins only. Reads `state/plugin-root.json`; if that folder is gone, uses the newest sibling version folder without `.orphaned_at`. Imports that folder's `scripts/run-scheduled.mjs` and calls `cli(argv)`. With no plugin found it exits 1 with a message on stderr. |
 
-**Scheduler data root.** When `BRAGSTASH_HOME` is set, or `dataRoot()` is outside the repo, `schedule on` writes it into the job: launchd `EnvironmentVariables`, systemd `Environment=`, the cron line, and the Task Scheduler action (`--home`). `buildClaudeArgs` then also passes `--add-dir <dataRoot>` when the data root is outside the repo. `schedule status` reports `job_data_root` (the installed job's data root; `null` = the default `<repo>/data`; absent where unknown, Task Scheduler), and `doctor`'s `schedule` check warns when it differs from the current `dataRoot()`.
-| `node scripts/doctor.mjs [--reconcile]` | `{checks:[{id, status:"ok"\|"warn"\|"fail", message}]}` |
+**Scheduler data root and launcher.** `schedule on` always writes `dataRoot()` into the job: launchd `EnvironmentVariables`, systemd `Environment=`, the cron line, and the Task Scheduler action (`--home`). The job runs `<data root>/state/launcher.mjs` with that folder as its working directory, never a path inside the plugin folder. `schedule off` removes the launcher. `buildClaudeArgs` passes `--add-dir <dataRoot>` when the data root is outside the repo, and allows the three scripts in exactly the skills' form, `Bash(node "<plugin root>/scripts/<name>.mjs" *)`. `schedule status` reports `job_data_root` (the installed job's data root; `null` = a job from before 0.2.0 that carries none; absent where unknown, Task Scheduler), and `doctor`'s `schedule` check warns when it is `null` or differs from the current `dataRoot()`.
+| `node scripts/doctor.mjs [--reconcile]` | `{checks:[{id, status:"ok"\|"warn"\|"fail", message}]}`. Check ids in order: `git-tracked-data`, `hooks-path`, `data-root-git` (fails when the data root is inside a git work tree that does not ignore it), `legacy-data` (warns about a `profile.yml` left in `<repo>/data`), `user-allow-rules`, `schema`, `example-config`, `rubric-rules`, `schedule`, `recent-runs`, `quarantine`. Without a git checkout, the first two are `ok` when the data root is outside the plugin folder, else `warn`. |
 | `node scripts/init-data.mjs` | `{created:[paths], hooks_path}` |
 | `node scripts/session-notice.mjs` (the plugin's `SessionStart` hook, `hooks/hooks.json`) | Not JSON: one line of text on stdout when `runs.unacked()` is non-empty (failed source names, missed runs, quarantine count; never log error text), else nothing. Always exits 0, never throws, no `child_process`. |
 
@@ -90,6 +96,8 @@ Owned by Phase 0. Changes go through the orchestrator.
   - Folded on read into run objects `{run_id, mode, started, finished, missed?, skipped?, per_source:{<source>:{status,new,updated,redactions,quarantined,error}}, acknowledged}`. Those objects come only from `runs.mjs list|unacked` or `scripts/lib/runs-log.mjs`; nothing else may parse the file directly. A `notified` miss is an unacknowledged failure until `ack`.
 - **`schedule.json`:** `{cadence, at:"02:00", on_missed:"notify"|"catch-up", last_slot_handled: ISO|null}`. The default `on_missed` is `notify`.
 - **`headless.json`** (written by setup): `{claude_path, node_path, allowed_tools:[...], disallowed_tools:[...], mapped_servers:[{source, server}], cadence}`. `server` is the MCP server name as it appears in the init event's `mcp_servers[].name`; the runner records a failed connection under `source`. `per_source` keys are always profile source names, plus the reserved pseudo-sources `claude`, `validate`, `guard` and `runner`.
+- **`plugin-root.json`:** `{root}`, the plugin folder the last session ran. Written by `record-root.mjs` and `schedule on`, read by the launcher.
+- **`launcher.mjs`:** the scheduled job's entry point, present only while a schedule is on.
 - **`collect.lock`:** `{pid, started}`
 - **`cursors.lock`:** `{pid, started}`. Held only while ingest loads, decides and saves one batch's `cursors.json` key; created with `wx`, retried for about 5 s, stale after 30 s.
 
@@ -139,7 +147,7 @@ Owned by Phase 0. Changes go through the orchestrator.
 - `evidence-read.mjs`: `readRecord(id): Promise<Record|null>`, `listRecords({source?}?): Promise<Record[]>`
 - `cli.mjs`: `runCli(mainFn)` prints the returned object as JSON. It maps `NotSetUpError` to exit 3 plus the setup hint, usage errors to exit 2, and unexpected errors to exit 1 with a message rather than a stack trace.
 - `secrets.mjs` **(stub, replaced in P2)**: `scanText(text): Promise<{redacted: string, findings: {rule, start, end}[], unredactable: boolean}>`. The stub returns the text unchanged with no findings.
-- `git-safety.mjs`: `trackedDataFiles(): Promise<string[]>` (runs `git ls-files -- data/`, excluding `data/.gitkeep`), `installGitHooks(): Promise<string>` (sets `core.hooksPath .githooks`)
+- `git-safety.mjs`: `trackedDataFiles(): Promise<string[]>` (runs `git ls-files -- data/`, excluding `data/.gitkeep`), `installGitHooks(): Promise<string>` (sets `core.hooksPath .githooks`), `currentHooksPath(): Promise<string>`. All three take `{root = repoRoot()}` and throw `not a git checkout` unless `root` is the top of its own checkout, so they never act on a repository that merely contains the plugin cache.
 
 ## Additional exports and rules (Phase 0)
 

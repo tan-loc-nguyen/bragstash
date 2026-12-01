@@ -42,7 +42,8 @@ The agent decides what to fetch and how to write it up. Node scripts decide what
 - `skills/<name>/SKILL.md`: one skill per command, run as `/bragstash:<name>`. Skills describe actions ("read the file", "run the script") rather than naming one agent's tools.
 - `scripts/`: Node ESM (`.mjs`) only. No shell scripts. Shared code is in `scripts/lib/`. Contracts and schema: `docs/contracts.md`, `scripts/lib/schema.mjs`.
 - `templates/`: built-in output types. User-defined ones go in `data/templates/`.
-- `data/`: the user layer (profile, rubric, evidence, inbox, output, state). Located through `BRAGSTASH_HOME`, defaulting to `<repo>/data`. Scripts resolve it with `scripts/lib/paths.mjs`, never from the working directory.
+- `data/`: the user layer (profile, rubric, evidence, inbox, output, state). Located through `BRAGSTASH_HOME`, defaulting to `~/.bragstash`, outside the plugin folder so plugin updates never touch it. Scripts resolve it with `scripts/lib/paths.mjs`, never from the working directory. Wherever these rules say `data/`, they mean that folder.
+- Skills and agents run scripts as `node "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.mjs"` and address other plugin files the same way: an installed plugin runs from a cache folder, not the user's working directory.
 
 ## Working in this repo
 

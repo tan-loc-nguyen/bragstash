@@ -35,11 +35,11 @@ describe('cursor.mjs paths', () => {
     expect(out.sources).toHaveLength(5);
   });
 
-  it('defaults to <repo>/data without BRAGSTASH_HOME', () => {
+  it('defaults to ~/.bragstash without BRAGSTASH_HOME', () => {
     const { code, out } = run({});
     expect(code).toBe(0);
-    expect(out.data_root).toBe(join(root, 'data'));
-    for (const k of ['profile', 'rubric', 'inbox', 'drafts', 'output']) expect(out[k].startsWith(join(root, 'data'))).toBe(true);
+    expect(out.data_root).toBe(join(os.homedir(), '.bragstash'));
+    for (const k of ['profile', 'rubric', 'inbox', 'drafts', 'output']) expect(out[k].startsWith(join(os.homedir(), '.bragstash'))).toBe(true);
   });
 
   it('missing profile: set_up false, sources [], exit 0 (never 3)', () => {

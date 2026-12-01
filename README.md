@@ -17,7 +17,7 @@
 
 Review season comes round and the question is always the same: *what did I actually do since March?* The answer is scattered across pull requests, tickets, threads and docs, and most of it is already forgotten.
 
-bragstash is a [Claude Code](https://claude.com/claude-code) plugin that collects that work for you, through the connectors your agent already has. It keeps a short summary and a link for each item in a local folder that git never commits. When you need a self-review, a promotion case or a set of resume bullets, it writes the document from that stash, and every claim cites the record it came from.
+bragstash is a [Claude Code](https://claude.com/claude-code) plugin that collects that work for you, through the connectors your agent already has. It keeps a short summary and a link for each item in a private folder on your machine (`~/.bragstash`). When you need a self-review, a promotion case or a set of resume bullets, it writes the document from that stash, and every claim cites the record it came from.
 
 It works for anyone whose tools have a connector: engineers, engineering managers, product managers and designers.
 
@@ -44,14 +44,16 @@ It works for anyone whose tools have a connector: engineers, engineering manager
 
 ## 🚀 Quick start
 
-You need Node 24 or later, git, Claude Code, and the connectors for the tools you want to collect from.
+You need Node 24 or later, Claude Code, and the connectors for the tools you want to collect from.
 
-```sh
-git clone https://github.com/tan-loc-nguyen/bragstash.git
-cd bragstash
-npm install
-npm run claude          # starts Claude Code with the plugin loaded
+Install the plugin from its marketplace, in Claude Code:
+
+```text
+/plugin marketplace add tan-loc-nguyen/bragstash
+/plugin install bragstash@bragstash
 ```
+
+Or from a shell: `claude plugin marketplace add tan-loc-nguyen/bragstash`, then `claude plugin install bragstash@bragstash`. Claude Code installs the plugin's dependencies itself. Updates are not automatic for a third-party marketplace: run `claude plugin update bragstash@bragstash`, or turn on auto-update for it in `/plugin`.
 
 Then, in Claude Code:
 
@@ -63,18 +65,7 @@ Then, in Claude Code:
 
 Setup asks about your role and level, checks which connectors answer, and drafts a rubric with you from your company's ladder. You can run it again at any time. A connector that is missing, expired or blocked is reported, and you can skip that source.
 
-<details>
-<summary><b>Optional: PDF export</b></summary>
-
-<br>
-
-Documents are saved as Markdown. To export a PDF as well, install the browser once:
-
-```sh
-npx playwright install chromium
-```
-
-</details>
+Documents are saved as Markdown. Setup offers to install a browser once if you also want PDF export.
 
 ## 📝 What it writes
 
@@ -88,36 +79,35 @@ npx playwright install chromium
 | **Resume bullets** | Recruiters | Short and impact-first, scrubbed for external use |
 | **Design case study** | Portfolio readers | One project end to end, scrubbed for external use |
 
-Documents for an outside reader are checked for your confidential terms, internal domains and evidence links, and the citations go into a separate private appendix. To add your own output types, put a template in `data/templates/`.
+Documents for an outside reader are checked for your confidential terms, internal domains and evidence links, and the citations go into a separate private appendix. To add your own output types, put a template in `~/.bragstash/templates/`.
 
 ## 🧩 How it works
 
 ```mermaid
 flowchart LR
     tools([Your tools]) -->|connectors| agent[Claude Code]
-    agent -->|proposes a batch| inbox[data/inbox]
+    agent -->|proposes a batch| inbox[~/.bragstash/inbox]
     inbox --> ingest[ingest script<br/>validate · redact · tag]
-    ingest --> stash[(data/<br/>evidence + cursors)]
+    ingest --> stash[(~/.bragstash<br/>evidence + cursors)]
     stash -->|select| agent
     agent -->|draft| check[check-output<br/>citations · volume · scrub]
-    check --> out[data/output]
+    check --> out[~/.bragstash/output]
 ```
 
-**The agent proposes, the code disposes.** The agent only ever writes a batch to `data/inbox/`. A plain Node script validates it, redacts secrets, tags each record against your rubric and saves it. Each source keeps a cursor, so the next collection starts where the last one stopped and a skipped window is never jumped over. Generation works the same way: the agent drafts, and `check-output` decides whether the draft is saved.
+**The agent proposes, the code disposes.** The agent only ever writes a batch to the stash's `inbox/`. A plain Node script validates it, redacts secrets, tags each record against your rubric and saves it. Each source keeps a cursor, so the next collection starts where the last one stopped and a skipped window is never jumped over. Generation works the same way: the agent drafts, and `check-output` decides whether the draft is saved.
 
 ## 🔒 Privacy
 
-Everything bragstash keeps lives in `data/`. Four layers stop it from being committed:
+Everything bragstash keeps lives in one folder, `~/.bragstash` (set `BRAGSTASH_HOME` to keep it elsewhere). It sits outside the plugin, so updates never touch it, and outside your projects, so no repository commits it:
 
-1. `.gitignore` covers the folder.
-2. A pre-commit hook refuses anything staged from it.
-3. A guard hook stops the agent from staging it or writing evidence directly.
-4. `doctor` checks that the other three are in place.
+1. A guard hook stops the agent from writing evidence directly, or from staging the stash in a repository that contains it. It stays out of your other projects' work.
+2. `doctor` fails if the stash ends up inside a git repository that doesn't ignore it.
+3. In a clone of this repository, `.gitignore` and a pre-commit hook also keep `data/` out of commits.
 
 The scripts make no network calls; collection happens only through your agent's connectors. What your agent sends to its AI provider is covered by your own account and your company's policy, so check that before you connect work tools.
 
 > [!IMPORTANT]
-> Because git ignores `data/`, **nothing backs it up for you.** Copy it somewhere safe from time to time. To keep it elsewhere, set `BRAGSTASH_HOME` to another folder.
+> **Nothing backs up `~/.bragstash` for you.** Copy it somewhere safe from time to time. To keep it elsewhere, set `BRAGSTASH_HOME` to another folder.
 
 ## 📏 Impact, not volume
 
@@ -138,9 +128,10 @@ A reader cares that the spend went to zero, not how many lines it took. The chec
 ```
 
 - **At night:** runs at 02:00 local time by default, so it stays out of your way. Change it with `--at HH:MM`.
-- **Read-only:** a headless run reads through connectors and writes only to `data/inbox/`. The ingest script does the rest.
+- **Read-only:** a headless run reads through connectors and writes only to the stash's `inbox/`. The ingest script does the rest.
 - **Missed runs:** if the machine was asleep, `--on-missed notify` (the default) tells you and collects nothing. `--on-missed catch-up` collects when it wakes, at low priority. Either way nothing is lost, because the next run starts from each source's cursor.
 - **Only while you're logged in.**
+- **Survives updates:** the job runs a small launcher kept in your stash, which finds the current plugin version each time.
 
 | OS | Runs with | Status |
 |---|---|---|
@@ -151,7 +142,7 @@ A reader cares that the spend went to zero, not how many lines it took. The chec
 ## ⌨️ Commands
 
 <details>
-<summary><b>All twelve commands</b></summary>
+<summary><b>All thirteen commands</b></summary>
 
 <br>
 
@@ -161,7 +152,7 @@ A reader cares that the spend went to zero, not how many lines it took. The chec
 | `/bragstash:setup` | Data folder, profile, connectors, rubric, optional schedule, first collection |
 | `/bragstash:collect` | Collect recent work and ingest it |
 | `/bragstash:log` | Record what the tools miss: incidents, mentoring, feedback, talks |
-| `/bragstash:import-review` | Bring a past performance review from `data/inputs/` into the stash |
+| `/bragstash:import-review` | Bring a past performance review from `~/.bragstash/inputs/` into the stash |
 | `/bragstash:tag` | Re-run rule tagging, add AI-suggested dimensions (`tag ai`) or tag a record by hand |
 | `/bragstash:story` | Build a STAR+R story from stored evidence |
 | `/bragstash:assess` | Evidence coverage per rubric dimension for a level, with gaps |
@@ -169,8 +160,19 @@ A reader cares that the spend went to zero, not how many lines it took. The chec
 | `/bragstash:schedule` | Turn unattended collection on or off, or show its status |
 | `/bragstash:runs` | Run history per source; acknowledge failed or missed runs |
 | `/bragstash:doctor` | Check git safety, the schema, the schedule, recent runs and each connector |
+| `/bragstash:uninstall` | Remove the scheduled job, and your stash if you choose, before uninstalling the plugin |
 
 </details>
+
+## 🗑️ Uninstall
+
+Claude Code removes only the plugin itself, so run this first:
+
+```text
+/bragstash:uninstall
+```
+
+It removes the scheduled job and asks what to do with your stash. **Keep** (the default) leaves `~/.bragstash` in place for a later reinstall. **Delete** removes it permanently, after you confirm the exact folder. Then finish with `/plugin uninstall`, or `claude plugin uninstall bragstash@bragstash`.
 
 ## 💸 Cost
 
@@ -190,13 +192,19 @@ bragstash itself is free, and its scripts call no AI service. Collection and wri
 
 1. Codex CLI support
 2. Antigravity CLI support
-3. Install from a plugin marketplace, with your data in a folder you choose
+3. A listing in Anthropic's plugin directory
 
 ## 🛠️ Development
 
 ```sh
+git clone https://github.com/tan-loc-nguyen/bragstash.git
+cd bragstash
+npm install
 npm test
+npm run claude          # starts Claude Code with this clone loaded as the plugin
 ```
+
+A clone uses the same data folder as an installed plugin (`~/.bragstash`), unless you set `BRAGSTASH_HOME`. If you used a version before 0.2.0, your data is in `<clone>/data`: move it to `~/.bragstash`, or set `BRAGSTASH_HOME` to it. `doctor` reminds you.
 
 The suite runs on macOS, Linux and Windows in CI. The contracts between the agent and the scripts (batch format, CLI output, state files) are in [docs/contracts.md](docs/contracts.md), and the rules for agents working on this repository are in [AGENTS.md](AGENTS.md).
 

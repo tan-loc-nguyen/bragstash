@@ -20,7 +20,7 @@ Description=bragstash scheduled evidence collection
 
 [Service]
 Type=oneshot
-WorkingDirectory=${pct(o.repo)}
+WorkingDirectory=${pct(o.workdir)}
 ExecStart=${q(o.nodePath)} ${q(o.script)}
 Environment=${q(`PATH=${jobPath(o.nodePath)}`)} ${q(`HOME=${o.home}`)}${o.dataHome ? ` ${q(`BRAGSTASH_HOME=${o.dataHome}`)}` : ''}
 Nice=10

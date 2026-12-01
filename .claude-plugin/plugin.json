@@ -1,6 +1,13 @@
 {
   "name": "bragstash",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Collect aggregated work evidence into a local stash and generate evidence-backed career documents.",
-  "license": "MIT"
+  "author": {
+    "name": "Tan Loc Nguyen",
+    "url": "https://www.tanlocnguyen.com"
+  },
+  "homepage": "https://github.com/tan-loc-nguyen/bragstash",
+  "repository": "https://github.com/tan-loc-nguyen/bragstash",
+  "license": "MIT",
+  "keywords": ["brag document", "self-review", "promotion", "performance review", "career", "resume"]
 }

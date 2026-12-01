@@ -163,3 +163,14 @@ describe('every scheduler file runs at low priority', () => {
     expect(file(cron.render(base), /./)).toMatch(/nice -n 10/);
   });
 });
+
+describe('render with a launcher in the data root', () => {
+  const o = { repo: '/Users/me/.claude/plugins/cache/bragstash/bragstash/0.2.0', nodePath: '/usr/local/bin/node', cadence: 'daily', home: '/Users/me', logDir: '/Users/me/.bragstash/state', launcher: '/Users/me/.bragstash/state/launcher.mjs', dataHome: '/Users/me/.bragstash' };
+  const all = (r) => r.files.map((f) => f.content).join('\n');
+  it.each([['launchd', launchd], ['systemd', systemd], ['cron', cron], ['taskscheduler', taskscheduler]])(
+    '%s runs the launcher from the data root and never names the versioned plugin folder', (_, m) => {
+      const text = all(m.render(o));
+      expect(text).toContain('/Users/me/.bragstash/state/launcher.mjs');
+      expect(text).not.toContain('0.2.0');
+    });
+});

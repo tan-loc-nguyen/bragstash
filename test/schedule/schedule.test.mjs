@@ -31,6 +31,22 @@ describe('schedule CLI main', () => {
     const saved = JSON.parse(await fs.readFile(path.join(home, 'state', 'schedule.json'), 'utf8'));
     expect(saved).toEqual({ cadence: 'weekdays', at: '23:30', on_missed: 'catch-up', last_slot_handled: null });
   });
+  it('on copies the launcher into the data root, records the plugin folder and points the job at the launcher', async () => {
+    const s = fake();
+    await main(['on', 'daily'], { scheduler: s });
+    const launcher = path.join(home, 'state', 'launcher.mjs');
+    await expect(fs.access(launcher)).resolves.toBeUndefined();
+    expect(s.install.mock.calls[0][0]).toMatchObject({ launcher, dataHome: home });
+    const recorded = JSON.parse(await fs.readFile(path.join(home, 'state', 'plugin-root.json'), 'utf8'));
+    expect(recorded.root).toBe(path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..'));
+  });
+  it('off removes the launcher', async () => {
+    await main(['on', 'daily'], { scheduler: fake() });
+    const s = fake();
+    s.status = vi.fn(async () => ({ installed: false }));
+    await main(['off'], { scheduler: s });
+    await expect(fs.access(path.join(home, 'state', 'launcher.mjs'))).rejects.toThrow();
+  });
   it('defaults to 02:00 and notify', async () => {
     const out = await main(['on', 'daily'], { scheduler: fake() });
     expect(out).toMatchObject({ at: '02:00', on_missed: 'notify' });

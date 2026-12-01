@@ -35,9 +35,11 @@ describe('buildClaudeArgs', () => {
   it('allowed tools include the inbox rule, ingest, cursor, runs and headless tools', () => {
     const allowed = after(args, '--allowedTools');
     expect(allowed).toContain('Edit(./data/inbox/**)');
-    expect(allowed).toContain('Bash(node scripts/ingest.mjs *)');
-    expect(allowed).toContain('Bash(node scripts/cursor.mjs *)');
-    expect(allowed).toContain('Bash(node scripts/runs.mjs *)');
+    // Exactly the form the skills write: node "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.mjs", with the plugin dir filled in.
+    expect(allowed).toContain('Bash(node "/Users/First Last/bragstash/scripts/ingest.mjs" *)');
+    expect(allowed).toContain('Bash(node "/Users/First Last/bragstash/scripts/cursor.mjs" *)');
+    expect(allowed).toContain('Bash(node "/Users/First Last/bragstash/scripts/runs.mjs" *)');
+    expect(allowed.filter((a) => a.includes('node scripts/'))).toEqual([]);
     expect(allowed).toContain('mcp__github__list_pull_requests');
   });
   it('disallows the headless disallowed tools', () => {

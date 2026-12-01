@@ -52,7 +52,7 @@ describe('skill and template frontmatter', () => {
     });
 
     it(`${label}: referenced scripts exist`, () => {
-      for (const m of text.matchAll(/node scripts\/([\w./-]+\.mjs)/g)) {
+      for (const m of text.matchAll(/scripts\/([\w./-]+\.mjs)/g)) {
         expect(existsSync(join(root, 'scripts', m[1])), `scripts/${m[1]}`).toBe(true);
       }
     });

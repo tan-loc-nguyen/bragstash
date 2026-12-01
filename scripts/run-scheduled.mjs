@@ -222,13 +222,16 @@ export async function runScheduled(deps = {}) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await runCli(async () => {
+// Entry point for the scheduled job, called by the launcher copied into the data root (scripts/launcher.mjs).
+export function cli(argv = process.argv.slice(2)) {
+  return runCli(async () => {
     // Task Scheduler cannot set environment variables, so the job passes the data root as `--home <dir>`.
-    const i = process.argv.indexOf('--home');
-    if (i > -1 && process.argv[i + 1]) process.env.BRAGSTASH_HOME = path.resolve(process.argv[i + 1]);
+    const i = argv.indexOf('--home');
+    if (i > -1 && argv[i + 1]) process.env.BRAGSTASH_HOME = path.resolve(argv[i + 1]);
     const res = await runScheduled();
     if (res.status === 'failed') process.exitCode = 1;
     return res;
   });
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await cli();

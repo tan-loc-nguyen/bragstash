@@ -44,7 +44,7 @@ export function render(opts) {
     <Exec>
       <Command>${xmlEscape(o.nodePath)}</Command>
       <Arguments>${xmlEscape(`"${o.script}"${o.dataHome ? ` --home "${o.dataHome}"` : ''}`)}</Arguments>
-      <WorkingDirectory>${xmlEscape(o.repo)}</WorkingDirectory>
+      <WorkingDirectory>${xmlEscape(o.workdir)}</WorkingDirectory>
     </Exec>
   </Actions>
 </Task>

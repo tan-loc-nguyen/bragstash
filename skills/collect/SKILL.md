@@ -18,32 +18,32 @@ Arguments: an optional source name (collect just that source) and the optional f
 - **Secrets.** If you see a credential, leave it out of the record. Never copy it anywhere.
 - **Do not hardcode tool names.** List the connector's tools and pick the one that offers the capability the guide names.
 
-## Run every command from the repo root
+## Run the scripts from the plugin directory
 
-Run every `node scripts/...` command from the repo root (the plugin directory), never from another directory.
+Run every script as `node "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.mjs"`, exactly as written in this skill. It works from any directory, so never `cd` first.
 
 ## The clock
 
-Never guess the time and never call `date` (a scheduled run is not allowed to). Run `node scripts/cursor.mjs now`: it prints `{"now": "<ISO>"}`. Use that value for every `window.to`, every `collected_at` and the timestamp in each batch file name. Call it once per window (not once per run), so a long run never writes a stale time.
+Never guess the time and never call `date` (a scheduled run is not allowed to). Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cursor.mjs" now`: it prints `{"now": "<ISO>"}`. Use that value for every `window.to`, every `collected_at` and the timestamp in each batch file name. Call it once per window (not once per run), so a long run never writes a stale time.
 
 ## Modes
 
 - **Interactive** (default): you may ask the user questions, and you own the run (`begin` and `end`).
-- **`--scheduled`**: never prompt and never ask anything. Never call `runs.mjs begin` or `runs.mjs end`; the runner owns the run. Report each source with `node scripts/runs.mjs source current <source> ...`. Wherever the interactive flow would ask a question, log the reason and skip the source instead (see Preflight).
+- **`--scheduled`**: never prompt and never ask anything. Never call `runs.mjs begin` or `runs.mjs end`; the runner owns the run. Report each source with `node "${CLAUDE_PLUGIN_ROOT}/scripts/runs.mjs" source current <source> ...`. Wherever the interactive flow would ask a question, log the reason and skip the source instead (see Preflight).
 
 ## Flow
 
 ### 1. Begin
 
-Interactive only: `node scripts/runs.mjs begin --mode interactive`. If it exits 1 with `locked: true`, tell the user a collection run is already in progress (show `held_by`) and stop. Keep the returned `run_id`.
+Interactive only: `node "${CLAUDE_PLUGIN_ROOT}/scripts/runs.mjs" begin --mode interactive`. If it exits 1 with `locked: true`, tell the user a collection run is already in progress (show `held_by`) and stop. Keep the returned `run_id`.
 
 In `--scheduled` mode skip this step.
 
-**Find the data folder first.** Run `node scripts/cursor.mjs paths` and use the paths it prints (`data_root`, `profile`, `inbox`, `set_up`, `sources`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0. Its `sources` list gives each `source` name and its `scopes`; the connector for each is in `profile.yml` (read it at the printed `profile` path).
+**Find the data folder first.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cursor.mjs" paths` and use the paths it prints (`data_root`, `profile`, `inbox`, `set_up`, `sources`). Never use `printenv`, `echo` or `ls` to find the data folder, and never assume `<repo>/data`: a custom `BRAGSTASH_HOME` is only visible through this command. Wherever this skill says `data/`, it means the printed `data_root`. The command always exits 0. Its `sources` list gives each `source` name and its `scopes`; the connector for each is in `profile.yml` (read it at the printed `profile` path).
 
 Decide from the printed paths:
 
-- **`set_up` is false** (no valid profile or rubric): interactive mode tells the user to run `/bragstash:setup` and stops (after `end`). In `--scheduled` mode never prompt: run `node scripts/runs.mjs source current runner --status failed --error "not set up"` and exit.
+- **`set_up` is false** (no valid profile or rubric): interactive mode tells the user to run `/bragstash:setup` and stops (after `end`). In `--scheduled` mode never prompt: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/runs.mjs" source current runner --status failed --error "not set up"` and exit.
 - **`set_up` is true but `sources` is empty**: there is nothing to collect. Report nothing as failed (no `runs.mjs source ... --status failed`), end the run cleanly (interactive: `end` as usual; `--scheduled`: just finish), and in interactive mode suggest `/bragstash:setup` to add sources.
 - Otherwise, if an argument names a source, run only that one.
 
@@ -59,7 +59,7 @@ A collector never prompts. If a mid-run problem needs the user (auth expired, bl
 
 For each source:
 
-**a. Preflight.** Is a connector for this source available and connected? Pick the guide: `skills/collect/sources/<family>.md` (`github`; `slack`; `atlassian` for `jira` and `confluence`; `linear`; `notion`; `google-drive`; `figma`), or `generic.md` for anything else.
+**a. Preflight.** Is a connector for this source available and connected? Pick the guide: `${CLAUDE_PLUGIN_ROOT}/skills/collect/sources/<family>.md` (`github`; `slack`; `atlassian` for `jira` and `confluence`; `linear`; `notion`; `google-drive`; `figma`), or `generic.md` for anything else.
 
 | Situation | Interactive | `--scheduled` |
 |---|---|---|
@@ -68,9 +68,9 @@ For each source:
 | Permission blocked | Ask: **retry** or **skip** | Log and skip |
 | Rate limited | Wait the retry delay, then continue | Wait the retry delay, then continue |
 
-Skipping means: `node scripts/runs.mjs source <run_id|current> <source> --status skipped --error "<reason>"` and move to the next source. Use `current` in `--scheduled` mode and the real `run_id` otherwise. Never prompt in `--scheduled` mode.
+Skipping means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/runs.mjs" source <run_id|current> <source> --status skipped --error "<reason>"` and move to the next source. Use `current` in `--scheduled` mode and the real `run_id` otherwise. Never prompt in `--scheduled` mode.
 
-**b. Cursor.** For each scope: `node scripts/cursor.mjs since <source> <scope>`. It prints `{source, scope, since, covered_to}`. `since` is always a full ISO timestamp. It already includes the 3-day overlap, or is `<collect_from>T00:00:00Z` on a first run. `covered_to` is the end of the last contiguously, fully fetched window (or `null`); it is where the next window starts.
+**b. Cursor.** For each scope: `node "${CLAUDE_PLUGIN_ROOT}/scripts/cursor.mjs" since <source> <scope>`. It prints `{source, scope, since, covered_to}`. `since` is always a full ISO timestamp. It already includes the 3-day overlap, or is `<collect_from>T00:00:00Z` on a first run. `covered_to` is the end of the last contiguously, fully fetched window (or `null`); it is where the next window starts.
 
 **c. Fetch.** Follow the source guide's "Find my activity" and "Caps and windowing". Only the user's own activity: authored, reviewed, commented, assigned, mentioned. Praise comes from other people's messages that mention the user. Split large ranges into date windows so no query exceeds the connector's cap. The first window's `window.from` is `covered_to` when it is set, else `<collect_from>T00:00:00Z` (exactly that form). `window.from` is never later than `covered_to`. Your queries may start earlier, at `since` (the overlap), but `window.from` stays at `covered_to`. Each next window starts where the previous one ended (`window.from` = the previous `window.to`). Walk the windows **oldest first**, and write each window as its own batch (steps e to h per window). The coverage cursor then advances window by window, so an interrupted run resumes from the last finished window. After any truncated window, stop that source for this run: ingest refuses any later window as a gap.
 
@@ -88,22 +88,22 @@ Skipping means: `node scripts/runs.mjs source <run_id|current> <source> --status
   "records": [ ... ] }
 ```
 
-See `examples/batches/<family>.json` for a valid batch per family.
+See `${CLAUDE_PLUGIN_ROOT}/examples/batches/<family>.json` for a valid batch per family.
 
-**g. Ingest.** `node scripts/ingest.mjs <batch-file>`. It prints `{new, updated, unchanged, rejected, redactions, quarantined, cursor}`, writes a scrubbed summary to `inbox/done/` and removes the original batch. Read the output:
+**g. Ingest.** `node "${CLAUDE_PLUGIN_ROOT}/scripts/ingest.mjs" <batch-file>`. It prints `{new, updated, unchanged, rejected, redactions, quarantined, cursor}`, writes a scrubbed summary to `inbox/done/` and removes the original batch. Read the output:
 
 - `cursor.gap: true`: ingest refused to advance because the window did not start at `covered_to`. Tell the user in interactive mode, or report the source as `partial` in `--scheduled` mode, and stop that source.
-- `cursor.future_window: true`: the batch's `window.to` was more than 5 minutes ahead of the real clock, so nothing advanced. You used a guessed time: run `node scripts/cursor.mjs now`, fix `window.to`, and write the batch again.
+- `cursor.future_window: true`: the batch's `window.to` was more than 5 minutes ahead of the real clock, so nothing advanced. You used a guessed time: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cursor.mjs" now`, fix `window.to`, and write the batch again.
 - `cursor.applicable: false`: not a fetch batch (manual log or past review); there is no cursor to advance. Nothing to do.
 - `rejected` (`[{index, id, errors}]`): the record broke the schema (a raw or volume field, an unknown field, an unknown dimension, an over-length text). Fix the record and write a new batch with only those records. Do not retry more than once. The cursor will not advance past a rejected record.
 - `quarantined` (ids): a secret was found where it cannot be redacted safely. Do not retry. Report these ids to the user.
 - `redactions`: how many secrets were replaced with `[REDACTED:<rule>]`. Report the count.
 
-**h. Report.** `node scripts/runs.mjs source <run_id|current> <source> --status <ok|partial|failed> --new <n> --updated <n> --redactions <n> --quarantined <n>`. Use `ok` when every scope finished with nothing rejected, `partial` when any scope was truncated or had rejected or quarantined records, and `failed` (with `--error "<short reason>"`) when nothing could be fetched. Sum the counts across scopes.
+**h. Report.** `node "${CLAUDE_PLUGIN_ROOT}/scripts/runs.mjs" source <run_id|current> <source> --status <ok|partial|failed> --new <n> --updated <n> --redactions <n> --quarantined <n>`. Use `ok` when every scope finished with nothing rejected, `partial` when any scope was truncated or had rejected or quarantined records, and `failed` (with `--error "<short reason>"`) when nothing could be fetched. Sum the counts across scopes.
 
 ### 3. End
 
-Interactive only: `node scripts/runs.mjs end <run_id>`. Always end the run, even after failures, so the lock is released.
+Interactive only: `node "${CLAUDE_PLUGIN_ROOT}/scripts/runs.mjs" end <run_id>`. Always end the run, even after failures, so the lock is released.
 
 In `--scheduled` mode skip this step.
 

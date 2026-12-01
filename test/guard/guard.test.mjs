@@ -164,3 +164,68 @@ describe('guard Bash round 5 (cd segments, globbed data paths)', () => {
     'git add src/a.mjs', 'git commit -m "msg"',
   ])('allows %s', (c) => expect(bash(c)).toBe(0));
 });
+
+// An installed plugin's hook runs in every session, so the guard must leave the user's other projects alone.
+describe('guard Bash in unrelated projects', () => {
+  let other;
+  beforeAll(async () => { other = await mkdtemp(join(tmpdir(), 'other-project-')); }); // a sibling of the data root, not a parent
+  afterAll(async () => { await rm(other, { recursive: true, force: true }); });
+  const bashIn = (command, cwd, env = {}) => spawnSync(process.execPath, [guard], {
+    input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd }),
+    encoding: 'utf8',
+    env: { ...process.env, BRAGSTASH_HOME: home, ...env },
+  }).status;
+  it.each([
+    'git commit -m "fix typo"', 'git add src/app.ts', 'git add .', 'git add -A', 'git mv a.ts b.ts', 'git stash',
+    'cd ~/projects/web', 'cd src/data', 'grep -r "evidence" data/', 'echo x > data/evidence/y', 'GIT_EDITOR=true git rebase --continue',
+    'git -C packages/api status', 'git commit -am "wip"',
+  ])('allows %s', (c) => expect(bashIn(c, other)).toBe(0));
+
+  it.each([
+    (h) => `echo x > ${join(h, 'evidence', 'y')}`,
+    (h) => `cd ${h} && echo x > evidence/y`,
+    (h) => `cd ${join(h, 'inbox')}`,
+  ])('still denies a command that names the data root (%#)', (f) => expect(bashIn(f(home), other)).toBe(2));
+
+  describe('with the default data root ~/.bragstash', () => {
+    const env = { BRAGSTASH_HOME: '' };
+    const bashDefault = (c, cwd) => spawnSync(process.execPath, [guard], {
+      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: c }, cwd }),
+      encoding: 'utf8',
+      env: (() => { const e = { ...process.env, ...env }; delete e.BRAGSTASH_HOME; return e; })(),
+    }).status;
+    it.each([
+      'echo x > ~/.bragstash/evidence/y', 'cp a $HOME/.bragstash/evidence/', 'tee "${HOME}/.bragstash/evidence/z"',
+      'cd ~/.bragstash && echo x > evidence/y', 'echo x > ~/.bragstash/e*/y', 'cd ~ && cd .bragstash',
+    ])('denies %s from another project', (c) => expect(bashDefault(c, other)).toBe(2));
+    it('denies it from the repo too', () => {
+      expect(bashDefault('echo x > ~/.bragstash/evidence/y', join(dirname(guard), '..'))).toBe(2);
+    });
+    it.each(['cat ~/.bragstash/profile.yml', 'ls ~/.bragstash/inbox'])('allows reading: %s', (c) => expect(bashDefault(c, other)).toBe(0));
+  });
+});
+
+describe('guard ingest exemption with an absolute, quoted plugin path', () => {
+  const bashIn = (command, cwd) => run({ tool_name: 'Bash', tool_input: { command }, cwd }).status;
+  const plugin = '/Users/First Last/.claude/plugins/cache/bragstash/bragstash/0.2.0/scripts/ingest.mjs';
+  it('allows the quoted form even where every other command is denied', () => {
+    const cwd = join(home, 'evidence', 'github');
+    expect(bashIn(`node "${plugin}" ${join(home, 'inbox', 'b.json')}`, cwd)).toBe(0);
+    expect(bashIn(`node "${plugin}" "${join(home, 'inbox', 'my batch.json')}"`, cwd)).toBe(0);
+  });
+  it.each(['node "$(echo > x)scripts/ingest.mjs" b.json', 'node "`touch x`scripts/ingest.mjs" b.json'])(
+    'denies command substitution hidden in the quotes: %s', (c) => expect(bashIn(c, join(home, 'evidence'))).toBe(2));
+});
+
+// resolve() only understands drive letters on Windows; CI runs this there.
+describe.runIf(process.platform === 'win32')('guard sees Windows-style paths to the data root', () => {
+  it('denies a backslash path into evidence from another project', () => {
+    const winHome = 'C:\\Users\\me\\.bragstash';
+    const r = spawnSync(process.execPath, [guard], {
+      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: `echo x > ${winHome}\\evidence\\y` }, cwd: '/somewhere/else' }),
+      encoding: 'utf8',
+      env: { ...process.env, BRAGSTASH_HOME: winHome },
+    });
+    expect(r.status).toBe(2);
+  });
+});

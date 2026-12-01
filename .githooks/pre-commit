@@ -10,6 +10,7 @@ const git = (args, opts = {}) => execFileSync('git', args, { maxBuffer: 256 * 10
 const MAX_SCAN_BYTES = 5 * 1024 * 1024;
 // Files that must contain secret-shaped text to do their job. Everything else is scanned.
 const EXEMPT = new Set([
+  'package-lock.json', // npm integrity hashes (sha512-<base64>) read as high-entropy secrets
   'scripts/lib/secret-rules/connection-string.mjs',
   'test/fixtures/secrets/positive/connection-string.txt',
   'test/fixtures/secrets/positive/credential-assignment.txt',

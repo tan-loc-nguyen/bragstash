@@ -1,12 +1,12 @@
 import fs from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, isAbsolute } from 'node:path';
 import { load as yamlLoad, CORE_SCHEMA } from 'js-yaml';
 import { pathToFileURL } from 'node:url';
 import { runCli, UsageError } from './lib/cli.mjs';
 import { dataPath, dataRoot, repoRoot } from './lib/paths.mjs';
-import { trackedDataFiles } from './lib/git-safety.mjs';
+import { trackedDataFiles, currentHooksPath } from './lib/git-safety.mjs';
 import { listRecords } from './lib/evidence-read.mjs';
 import { broadAllowRules, riskyDefaultMode, loadUserSettings } from './lib/user-settings.mjs';
 
@@ -24,14 +24,6 @@ async function runScript(name, args = []) {
   }
 }
 
-async function hooksPath() {
-  const { stdout } = await exec('git', ['config', '--get', 'core.hooksPath'], { cwd: repoRoot() }).catch((err) => {
-    if (err.code === 1) return { stdout: '' }; // key not set
-    throw err;
-  });
-  return stdout.trim();
-}
-
 const hookFileExists = () => fs.access(join(repoRoot(), '.githooks', 'pre-commit')).then(() => true, () => false);
 
 async function readIf(file) {
@@ -41,6 +33,29 @@ const parseYaml = (buf) => { try { return yamlLoad(buf.toString('utf8').replace(
 const emptyRule = (rule) => rule && typeof rule === 'object' && !['kinds', 'roles', 'keywords'].some((k) => Array.isArray(rule[k]) && rule[k].length);
 
 const NO_GIT = "can't check outside a git checkout (for example a plugin-cache install); data safety then relies on the data root being outside any repo";
+const INSTALLED = 'does not apply: this is an installed plugin (not a git checkout) and the data root is outside it';
+const isInside = (child, parent) => {
+  const rel = relative(resolve(parent), resolve(child));
+  return rel === '' || !(rel.startsWith('..') || isAbsolute(rel));
+};
+
+// Whether the data root sits inside a git work tree, and if so whether that repository ignores it.
+async function dataRootGit() {
+  const root = dataRoot();
+  const dir = await fs.stat(root).then(() => root, () => null);
+  if (!dir) return { top: null };
+  const top = await exec('git', ['rev-parse', '--show-toplevel'], { cwd: dir }).then((r) => r.stdout.trim(), () => null);
+  if (!top) return { top: null };
+  const ignored = await exec('git', ['check-ignore', '-q', root], { cwd: top }).then(() => true, () => false);
+  return { top, ignored };
+}
+
+// A profile in <repo>/data means data from a version that kept it inside the plugin directory.
+async function legacyData() {
+  const old = join(repoRoot(), 'data');
+  if (resolve(old) === resolve(dataRoot())) return null;
+  return fs.access(join(old, 'profile.yml')).then(() => old, () => null);
+}
 const SETUP = 'bragstash is not set up — run /bragstash:setup';
 
 async function quarantineCount() {
@@ -53,18 +68,21 @@ async function quarantineCount() {
 }
 
 export async function runDoctor({
-  reconcile = false, tracked = trackedDataFiles, hooksPath: getHooksPath = hooksPath, hookFile = hookFileExists,
+  reconcile = false, tracked = trackedDataFiles, hooksPath: getHooksPath = currentHooksPath, hookFile = hookFileExists,
+  dataRootGit: getDataRootGit = dataRootGit, legacyData: getLegacyData = legacyData,
   settings = loadUserSettings, runScript: run = runScript,
 } = {}) {
   const checks = [];
   const add = (id, status, message) => checks.push({ id, status, message });
+  // Without a checkout, the repo's own git protections matter only if the data root is inside the plugin directory.
+  const noGit = (id, what) => (isInside(dataRoot(), repoRoot()) ? add(id, 'warn', `${what} ${NO_GIT}`) : add(id, 'ok', `${what} ${INSTALLED}`));
 
   try {
     const files = await tracked();
     if (files.length) add('git-tracked-data', 'fail', `git tracks files under data/: ${files.join(', ')}. Run git rm --cached on them.`);
     else add('git-tracked-data', 'ok', 'git tracks nothing under data/');
   } catch {
-    add('git-tracked-data', 'warn', `git safety ${NO_GIT}`);
+    noGit('git-tracked-data', 'git safety');
   }
 
   try {
@@ -74,8 +92,17 @@ export async function runDoctor({
       else add('hooks-path', 'warn', 'core.hooksPath is .githooks but .githooks/pre-commit is missing, so nothing blocks a commit of data/');
     } else add('hooks-path', 'warn', `core.hooksPath is ${p ? `"${p}"` : 'not set'}; run node scripts/init-data.mjs to activate the pre-commit hook`);
   } catch {
-    add('hooks-path', 'warn', `the pre-commit hook ${NO_GIT}`);
+    noGit('hooks-path', 'the pre-commit hook');
   }
+
+  const g = await getDataRootGit();
+  if (!g.top) add('data-root-git', 'ok', `the data root ${dataRoot()} is outside any git repository`);
+  else if (g.ignored) add('data-root-git', 'ok', `the data root is inside the git repository at ${g.top}, which ignores it`);
+  else add('data-root-git', 'fail', `the data root ${dataRoot()} is inside the git repository at ${g.top}, which does not ignore it; a commit there could publish your evidence. Move the data root or add it to that repository's .gitignore`);
+
+  const legacy = await getLegacyData();
+  if (legacy) add('legacy-data', 'warn', `found data from an older version in ${legacy}, but the data root is now ${dataRoot()}. Move it there, or keep using it by setting BRAGSTASH_HOME=${legacy}`);
+  else add('legacy-data', 'ok', 'no data left in the plugin directory');
 
   const user = await settings();
   const broad = broadAllowRules(user);
@@ -113,8 +140,9 @@ export async function runDoctor({
 
   const s = await run('schedule.mjs', ['status']);
   if (s.json?.installed && (!s.json.cadence || !s.json.at)) add('schedule', 'warn', 'installed but no schedule settings — re-run /bragstash:schedule');
-  else if (s.json?.installed && 'job_data_root' in s.json && resolve(s.json.job_data_root ?? join(repoRoot(), 'data')) !== resolve(dataRoot())) {
-    add('schedule', 'warn', `the installed job collects into ${s.json.job_data_root ?? join(repoRoot(), 'data')} but the current data root is ${dataRoot()}; re-run /bragstash:schedule to point it at the right one`);
+  else if (s.json?.installed && 'job_data_root' in s.json && (s.json.job_data_root === null || resolve(s.json.job_data_root) !== resolve(dataRoot()))) {
+    const where = s.json.job_data_root ?? 'no fixed data folder (it was installed by an older version)';
+    add('schedule', 'warn', `the installed job collects into ${where} but the current data root is ${dataRoot()}; re-run /bragstash:schedule to point it at the right one`);
   } else if (s.json?.installed) add('schedule', 'ok', `${s.json.cadence} at ${s.json.at}, on_missed ${s.json.on_missed}`);
   else if (s.json) add('schedule', 'warn', 'no schedule installed (optional: /bragstash:schedule)');
   else add('schedule', 'warn', 'schedule.mjs did not produce a result');

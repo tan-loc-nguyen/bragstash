@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { runCli, UsageError } from './lib/cli.mjs';
@@ -6,7 +8,7 @@ import { readJson, writeJsonAtomic } from './lib/fsx.mjs';
 import { dataPath, dataRoot, repoRoot } from './lib/paths.mjs';
 import { cadenceToCalendar, nextSlot, DEFAULT_AT } from './lib/schedulers/cadence.mjs';
 import { pickScheduler } from './lib/schedulers/index.mjs';
-import { LABEL, jobDataHome } from './lib/schedulers/common.mjs';
+import { LABEL } from './lib/schedulers/common.mjs';
 
 const ON_MISSED = ['notify', 'catch-up'];
 const scheduleFile = () => dataPath('state', 'schedule.json');
@@ -45,7 +47,12 @@ export async function main(argv, deps = {}) {
     const headless = await readJson(dataPath('state', 'headless.json'), null);
     if (!headless) throw new NotSetUpError();
     const scheduler = deps.scheduler ?? (await pickScheduler());
-    await scheduler.install({ repo: repoRoot(), nodePath: headless.node_path, claudePath: headless.claude_path, cadence, at, label: LABEL, dataHome: jobDataHome(repoRoot(), dataRoot()) });
+    // The job runs a launcher kept in the data root, which finds the current plugin folder at run time.
+    const launcher = dataPath('state', 'launcher.mjs');
+    await fs.mkdir(dataPath('state'), { recursive: true });
+    await fs.copyFile(join(repoRoot(), 'scripts', 'launcher.mjs'), launcher);
+    await writeJsonAtomic(dataPath('state', 'plugin-root.json'), { root: repoRoot() });
+    await scheduler.install({ repo: repoRoot(), launcher, nodePath: headless.node_path, claudePath: headless.claude_path, cadence, at, label: LABEL, dataHome: dataRoot() });
     const schedule = { cadence, at, on_missed: onMissed, last_slot_handled: null };
     await writeJsonAtomic(scheduleFile(), schedule);
     return report(scheduler, schedule);
@@ -53,6 +60,7 @@ export async function main(argv, deps = {}) {
   if (cmd === 'off') {
     const scheduler = deps.scheduler ?? (await pickScheduler());
     await scheduler.uninstall();
+    await fs.rm(dataPath('state', 'launcher.mjs'), { force: true });
     return report(scheduler, existing);
   }
   if (cmd === 'status') {

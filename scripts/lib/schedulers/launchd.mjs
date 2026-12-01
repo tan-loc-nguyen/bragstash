@@ -27,7 +27,7 @@ export function render(opts) {
     ${s(o.script)}
   </array>
   <key>WorkingDirectory</key>
-  ${s(o.repo)}
+  ${s(o.workdir)}
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>

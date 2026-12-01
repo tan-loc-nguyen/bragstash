@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import { chromium } from 'playwright';
 import { runCli, UsageError } from './lib/cli.mjs';
+import { repoRoot } from './lib/paths.mjs';
 
 const CSS = `
   body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #1a1a1a; }
@@ -26,7 +27,9 @@ export function browserAvailable() {
 }
 
 export async function renderPdf(inputPath, outputPath) {
-  if (!browserAvailable()) throw new Error('Playwright Chromium is not installed. Run: npx playwright install chromium');
+  // The plugin's own Playwright, so the browser matches the version it expects (npx would fetch the latest).
+  const cli = join(repoRoot(), 'node_modules', 'playwright', 'cli.js');
+  if (!browserAvailable()) throw new Error(`Playwright Chromium is not installed. Run: node "${cli}" install chromium`);
   const html = markdownToHtml(fs.readFileSync(inputPath, 'utf8'));
   const browser = await chromium.launch();
   try {
