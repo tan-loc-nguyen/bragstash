@@ -44,7 +44,10 @@ describe('scheduled-job launcher', () => {
     await pointAt(await fakeVersion('0.2.0'));
     const r = launch(['--home', data]);
     expect(r.status).toBe(0);
-    expect(await called()).toEqual({ version: '0.2.0', argv: ['--home', data], home: await fs.realpath(data) });
+    const c = await called();
+    expect({ version: c.version, argv: c.argv }).toEqual({ version: '0.2.0', argv: ['--home', data] });
+    // The same folder, however the OS spells it (/var vs /private/var on macOS, RUNNER~1 vs runneradmin on Windows).
+    expect(await fs.realpath(c.home)).toBe(await fs.realpath(data));
   });
 
   it('falls back to the newest live sibling version when the recorded one was deleted after an update', async () => {

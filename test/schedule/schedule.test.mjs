@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { main } from '../../scripts/schedule.mjs';
 import { UsageError } from '../../scripts/lib/cli.mjs';
 import { tmpHome, cleanup } from './helpers.mjs';
@@ -38,7 +39,7 @@ describe('schedule CLI main', () => {
     await expect(fs.access(launcher)).resolves.toBeUndefined();
     expect(s.install.mock.calls[0][0]).toMatchObject({ launcher, dataHome: home });
     const recorded = JSON.parse(await fs.readFile(path.join(home, 'state', 'plugin-root.json'), 'utf8'));
-    expect(recorded.root).toBe(path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..'));
+    expect(recorded.root).toBe(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
   });
   it('off removes the launcher', async () => {
     await main(['on', 'daily'], { scheduler: fake() });

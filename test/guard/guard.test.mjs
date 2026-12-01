@@ -213,6 +213,9 @@ describe('guard ingest exemption with an absolute, quoted plugin path', () => {
     expect(bashIn(`node "${plugin}" ${join(home, 'inbox', 'b.json')}`, cwd)).toBe(0);
     expect(bashIn(`node "${plugin}" "${join(home, 'inbox', 'my batch.json')}"`, cwd)).toBe(0);
   });
+  it('allows a Windows batch path, including an 8.3 short name like RUNNER~1', () => {
+    expect(bashIn(`node "${plugin}" C:\\Users\\RUNNER~1\\.bragstash\\inbox\\b.json`, join(home, 'evidence'))).toBe(0);
+  });
   it.each(['node "$(echo > x)scripts/ingest.mjs" b.json', 'node "`touch x`scripts/ingest.mjs" b.json'])(
     'denies command substitution hidden in the quotes: %s', (c) => expect(bashIn(c, join(home, 'evidence'))).toBe(2));
 });

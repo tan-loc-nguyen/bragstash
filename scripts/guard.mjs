@@ -195,8 +195,9 @@ function checkBash(input, cwd) {
 
   // Shell writes into evidence/ are denied; only the plain ingest command may mention it.
   // The script path may be quoted (the skills run `node "${CLAUDE_PLUGIN_ROOT}/scripts/ingest.mjs"`), but never with
-  // `$` or a backtick inside, which would run a command substitution. The batch path may be quoted the same way.
-  const INGEST = /^\s*(?:\S*node(?:\.exe)?\s+)?(?:"[^"$`]*scripts\/ingest\.mjs"|\S*scripts\/ingest\.mjs)\s+(?:"[^"$`]+"|[\w./:-]+)\s*$/i;
+  // `$` or a backtick inside, which would run a command substitution. The batch path may be quoted the same way,
+  // and may hold `~` (a Windows 8.3 short name such as RUNNER~1; in a shell, `~` only expands to a home folder).
+  const INGEST = /^\s*(?:\S*node(?:\.exe)?\s+)?(?:"[^"$`]*scripts\/ingest\.mjs"|\S*scripts\/ingest\.mjs)\s+(?:"[^"$`]+"|[\w./:~-]+)\s*$/i;
   const isIngest = INGEST.test(command.replace(/\\/g, '/'));
   if (!isIngest) {
     const stripped = command.replace(/["'\\]/g, '').toLowerCase();
