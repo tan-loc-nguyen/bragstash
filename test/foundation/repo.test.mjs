@@ -34,6 +34,12 @@ describe('repo files', () => {
     await expect(run('git', ['check-ignore', 'data/.gitkeep'], { cwd: root })).rejects.toMatchObject({ code: 1 });
   });
 
+  it('git checks out text files with LF line endings on every platform', async () => {
+    // A CRLF checkout on Windows broke the PIP disclaimer line check in check-output.
+    const { stdout } = await run('git', ['check-attr', 'eol', '--', 'templates/pip-response.md'], { cwd: root });
+    expect(stdout.trim()).toBe('templates/pip-response.md: eol: lf');
+  });
+
   it('plugin.json name is bragstash', () => {
     const p = JSON.parse(readFileSync(join(root, '.claude-plugin', 'plugin.json'), 'utf8'));
     expect(p.name).toBe('bragstash');
